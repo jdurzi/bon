@@ -1,57 +1,23 @@
 // Each way to sign in, in a fresh server with its own settings and database.
 
 import { existsSync, mkdtempSync, statSync } from 'node:fs';
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { exportJWK, generateKeyPair, SignJWT } from 'jose';
+import { OAuth2Server } from 'oauth2-mock-server';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { SINGLE_OWNER } from '../shared/api';
 
-/** A small sign-in provider that says whatever the test wants. */
-let provider: Server;
-let issuer: string;
+/** A real OpenID Connect provider on this machine, that says whatever the test wants. */
+const provider = new OAuth2Server();
 let claims: Record<string, unknown>;
-let nonce: string | null;
 beforeAll(async () => {
-  const { publicKey, privateKey } = await generateKeyPair('RS256', { extractable: true });
-  const key = { ...(await exportJWK(publicKey)), kid: 'k', alg: 'RS256', use: 'sig' };
-  const token = () =>
-    new SignJWT({ ...claims, ...(nonce && { nonce }) })
-      .setProtectedHeader({ alg: 'RS256', kid: 'k' })
-      .setIssuer(issuer)
-      .setAudience('bon')
-      .setIssuedAt()
-      .setExpirationTime('5m')
-      .sign(privateKey);
-  provider = createServer(async (req, res) => {
-    const answers = new Map<string, () => unknown>(
-      Object.entries({
-        '/.well-known/openid-configuration': () => ({
-          issuer,
-          authorization_endpoint: `${issuer}/authorize`,
-          token_endpoint: `${issuer}/token`,
-          userinfo_endpoint: `${issuer}/me`,
-          jwks_uri: `${issuer}/keys`,
-          id_token_signing_alg_values_supported: ['RS256'],
-        }),
-        '/keys': () => ({ keys: [key] }),
-        '/token': async () => ({
-          access_token: 'a',
-          token_type: 'Bearer',
-          id_token: await token(),
-        }),
-        '/me': () => claims,
-      }),
-    );
-    res.setHeader('content-type', 'application/json');
-    res.end(JSON.stringify(await answers.get(req.url ?? '')?.()));
+  await provider.issuer.keys.generate('RS256');
+  await provider.start(0, '127.0.0.1');
+  provider.service.on('beforeTokenSigning', (token) => {
+    Object.assign(token.payload, claims, { aud: 'bon' });
   });
-  await new Promise<void>((ready) => provider.listen(0, '127.0.0.1', ready));
-  issuer = `http://127.0.0.1:${(provider.address() as AddressInfo).port}`;
 });
-afterAll(() => provider.close());
+afterAll(() => provider.stop());
 
 const ORIGIN = 'http://localhost:5173';
 let dir: string;
@@ -89,11 +55,11 @@ async function start(settings: Record<string, string>) {
     const headers = { 'x-forwarded-for': `203.0.113.${++visitors}` };
     const ask = { provider: 'oidc', callbackURL: `${ORIGIN}/`, errorCallbackURL: ORIGIN };
     const out = await send('POST', '/api/auth/sign-in/social', ask, headers);
-    const { searchParams } = new URL(out.json().url);
-    nonce = searchParams.get('nonce');
     const cookies = (res: typeof out) => res.cookies.map((c) => `${c.name}=${c.value}`).join('; ');
-    const state = encodeURIComponent(searchParams.get('state') ?? '');
-    const back = await send('GET', `/api/auth/callback/oidc?code=x&state=${state}`, undefined, {
+    // The provider agrees at once and sends the browser back to Bon.
+    const agreed = await fetch(out.json().url, { redirect: 'manual' });
+    const callback = new URL(agreed.headers.get('location') ?? '');
+    const back = await send('GET', callback.pathname + callback.search, undefined, {
       ...headers,
       cookie: cookies(out),
     });
@@ -105,7 +71,7 @@ const password = { AUTH: 'password', OWNER_NAME: 'Jordan', OWNER_PASSWORD: 'corr
 const oidc = () => ({
   AUTH: 'oidc',
   OWNER_EMAILS: 'jordan@example.com',
-  OIDC_ISSUER: issuer,
+  OIDC_ISSUER: provider.issuer.url ?? '',
   OIDC_CLIENT_ID: 'bon',
   OIDC_CLIENT_SECRET: 'secret',
 });
