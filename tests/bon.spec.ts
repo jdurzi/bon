@@ -326,9 +326,12 @@ test('nobody gets stuck: a wrong total, an empty choice, and something left over
   const link = anna.getByRole('link', { name: /^Pay with/ });
   await link.evaluate((a) => a.addEventListener('click', (e) => e.preventDefault()));
   await link.click();
-  await expect(anna.getByText('Paid? Jordan marks it once it arrives.')).toBeVisible();
+  await button(anna, 'I’ve paid').click();
+  await expect(anna.getByText('Jordan knows you paid')).toBeVisible();
+  await expect(button(anna, 'I’ve paid')).toHaveCount(0);
 
   await page.reload();
+  await expect(page.getByText('Says it’s paid')).toBeVisible();
   await button(page, /^Anna/).click();
   await button(page, 'Received').click();
   await expect(page.getByRole('dialog')).toBeHidden();

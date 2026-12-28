@@ -18,6 +18,7 @@ import { fail } from '../errors';
 import { claim, payerGroup, person } from '../schema';
 import { dropEmptyGroups, fixExtra, startExtra } from './groups';
 import { byId, byToken, groupOf, guestView } from './read';
+import { UNHEARD } from './said';
 
 /** Says "this is us". Choosing people who already pay together returns their existing group. */
 export const join = (b: BonView, personIds: string[], asOwner = false) =>
@@ -70,7 +71,7 @@ export const pay = (token: string, groupId: string, cents: number) =>
         const treats = b.claims.some((c) => c.treat && who.some((p) => p.id === c.personId));
         if (amountCents <= 0 && !isOwner && !treats) throw fail('nothing');
         db.update(payerGroup)
-          .set({ state: isOwner || amountCents <= 0 ? 'paid' : 'pending', amountCents })
+          .set({ state: isOwner || amountCents <= 0 ? 'paid' : 'pending', amountCents, ...UNHEARD })
           .where(eq(payerGroup.id, groupId))
           .run();
       }
@@ -125,14 +126,14 @@ function reopen(b: BonView, g: BonView['groups'][number]) {
       if (owed(after, ids) !== other.amountCents) throw fail('locked');
     }
     db.update(payerGroup)
-      .set({ state: 'paid', amountCents: g.paidCents, paidCents: 0 })
+      .set({ state: 'paid', amountCents: g.paidCents, paidCents: 0, ...UNHEARD })
       .where(eq(payerGroup.id, g.id))
       .run();
     return;
   }
   db.update(claim).set({ extra: false }).where(claimsOf(b, g.id)).run();
   db.update(payerGroup)
-    .set({ state: 'picking', amountCents: null, paidCents: 0 })
+    .set({ state: 'picking', amountCents: null, paidCents: 0, ...UNHEARD })
     .where(eq(payerGroup.id, g.id))
     .run();
 }
@@ -164,7 +165,11 @@ export const setState = (
       if (state === 'pending' && members(b, groupId).some((p) => p.owner)) throw fail('bad');
       if (state === 'paid' && cents !== undefined && cents !== dueCents(g)) throw fail('changed');
       if (state === 'picking') reopen(b, g);
-      else db.update(payerGroup).set({ state }).where(eq(payerGroup.id, groupId)).run();
+      else
+        db.update(payerGroup)
+          .set({ state, ...UNHEARD })
+          .where(eq(payerGroup.id, groupId))
+          .run();
       return byId(id);
     },
     { behavior: 'immediate' },

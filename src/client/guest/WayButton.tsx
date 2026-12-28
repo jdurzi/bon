@@ -14,6 +14,7 @@ export function WayButton(props: {
   text: string;
   main: boolean;
   onOpen: (filled: boolean) => void;
+  onCopy: () => void;
 }) {
   const { way, cents, currency } = props;
   const { t } = useCopy();
@@ -40,7 +41,14 @@ export function WayButton(props: {
   return (
     <div className="account">
       <b>{way.shown}</b>
-      <button type="button" className={look} onClick={() => copy(way.value)}>
+      <button
+        type="button"
+        className={look}
+        onClick={() => {
+          void copy(way.value);
+          props.onCopy();
+        }}
+      >
         {copied ? t.copiedWay(what) : t.copyWay(what)}
         <Icon size={18} aria-hidden />
       </button>

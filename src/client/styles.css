@@ -790,6 +790,16 @@ h1 {
   gap: 8px;
   margin-top: 16px;
 }
+.status[data-told="true"] {
+  color: var(--text);
+  font-weight: 600;
+  text-wrap: balance;
+  animation: settle 0.3s var(--glide);
+}
+.status svg {
+  flex: none;
+  animation: pop 0.4s var(--spring);
+}
 .settled {
   font-size: 22px;
   margin-top: 20px;
@@ -1448,6 +1458,39 @@ main:focus {
 .install img {
   border-radius: 8px;
   box-shadow: 0 0 0 1px #fff3;
+}
+.notices {
+  cursor: pointer;
+}
+input[role="switch"] {
+  appearance: none;
+  flex: none;
+  width: 52px;
+  height: 32px;
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--edge);
+  transition: background-color 0.2s;
+}
+input[role="switch"]::before {
+  content: "";
+  display: block;
+  width: 24px;
+  height: 24px;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 1px 3px #0005;
+  transition: translate 0.3s var(--spring);
+}
+input[role="switch"]:checked {
+  background: var(--accent);
+}
+input[role="switch"]:checked::before {
+  background: var(--paper);
+  translate: 20px 0;
+}
+.said {
+  margin-top: 16px;
 }
 .install-steps li {
   display: flex;

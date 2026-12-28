@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, LogOut, Plus } from 'lucide-react';
+import { Bell, ChevronDown, LogOut, Plus } from 'lucide-react';
 import { useState } from 'react';
 import type { BonView, Me } from '../../shared/api';
 import { present } from '../../shared/way-formats';
@@ -15,6 +15,7 @@ import { useFail, useToast } from '../toasts';
 import { Rule } from '../ui';
 import { authClient } from './auth-client';
 import { CurrencySearch } from './CurrencySearch';
+import { stopNotices, useNotices } from './useNotices';
 import { NOTHING, readTyped, WayField } from './WayField';
 
 /** How the owner gets paid. Opened from a bill, it also has the link that is only for that one. */
@@ -73,7 +74,9 @@ export function SettingsSheet(props: { me: Me; bon?: BonView; onClose: () => voi
       undo: () => saveWays(me.ways),
     })),
   ];
+  const notices = useNotices(me.pushKey);
   const signOut = async () => {
+    await stopNotices();
     await authClient.signOut();
     storage.dropOwner();
     location.reload();
@@ -155,6 +158,22 @@ export function SettingsSheet(props: { me: Me; bon?: BonView; onClose: () => voi
         <button type="button" className="quiet alone" onClick={() => setShow('currency')}>
           {t.otherCurrency}
         </button>
+      )}
+      {!bon && notices && (
+        <>
+          <Rule />
+          <label className="line notices">
+            <Bell size={18} aria-hidden />
+            <span className="what">{t.notices}</span>
+            <input
+              type="checkbox"
+              role="switch"
+              aria-checked={notices.on}
+              checked={notices.on}
+              onChange={notices.toggle}
+            />
+          </label>
+        </>
       )}
       {!bon && me.canSignOut && (
         <>

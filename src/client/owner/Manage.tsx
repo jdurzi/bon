@@ -106,6 +106,9 @@ export function Manage({ bon, me }: { bon: BonView; me: Me }) {
                     {state === 'picking' && hasPicks(bon) && !hadBy(bon, ids(r)).length && (
                       <small>{t.nothingYet}</small>
                     )}
+                    {state === 'pending' && r.saidPaid && (
+                      <small>{t.saysPaid(r.people.length > 1)}</small>
+                    )}
                   </span>
                   <span className="cost num">{formatCents(r.cents)}</span>
                   <ChevronRight size={18} className="faint" aria-hidden />

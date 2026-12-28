@@ -8,6 +8,7 @@ import { fail } from '../errors';
 import { claim, line, payerGroup, person, receipt } from '../schema';
 import { dropEmptyGroups, settleOwner } from './groups';
 import { byId, type Owner } from './read';
+import { UNHEARD } from './said';
 
 export const save = (id: string | null, input: BonInput, owner: Owner) =>
   db.transaction(
@@ -31,7 +32,7 @@ export const save = (id: string | null, input: BonInput, owner: Owner) =>
       // Only the owner's own part can be fixed here; it is worked out again below, whoever is left in it.
       if (before)
         db.update(payerGroup)
-          .set({ state: 'picking', amountCents: null, paidCents: 0 })
+          .set({ state: 'picking', amountCents: null, paidCents: 0, ...UNHEARD })
           .where(eq(payerGroup.receiptId, before.id))
           .run();
       const bonId = id ?? randomUUID();

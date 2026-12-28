@@ -19,6 +19,24 @@ vi.mock('./auth', async (original) => ({
   },
 }));
 
+// Notifications stop here instead of at a phone.
+const { sent, refuse } = vi.hoisted(() => ({
+  sent: [] as { endpoint: string; notification: Record<string, string> }[],
+  refuse: { status: 0 },
+}));
+vi.mock('web-push', () => {
+  class WebPushError extends Error {
+    statusCode = refuse.status;
+  }
+  return {
+    WebPushError,
+    sendNotification: async ({ endpoint }: { endpoint: string }, message: string) => {
+      if (refuse.status) throw new WebPushError('refused');
+      sent.push({ endpoint, ...JSON.parse(message) });
+    },
+  };
+});
+
 const ORIGIN = 'http://localhost:5173';
 let app: Awaited<typeof import('./app')>['app'];
 
@@ -824,4 +842,117 @@ it('gives each owner a stable, private draft scope', async () => {
   expect(first).toMatch(/^[\w-]{43}$/);
   expect(await scope(owners[0]!)).toBe(first);
   expect(await scope(owners[1]!)).not.toBe(first);
+});
+
+describe('notifications', () => {
+  const phone = (name: string, language = 'en') => ({
+    endpoint: `https://web.push.apple.com/${name}`,
+    keys: { p256dh: 'BPublic_key', auth: 'secret-1' },
+    language,
+  });
+  const listen = (input: object, as?: string) => call('PUT', '/api/notifications', input, as);
+  const [jordan, eva] = owners;
+  /** Anna and Bram have a fixed amount of € 25.00 together. */
+  const ready = async () => {
+    const group = await enter(1, 2);
+    await pay(group);
+    return group;
+  };
+  const say = (group: string) => call('POST', `${url}/${group}/said-paid`);
+  const titles = () => sent.map((s) => s.notification.title);
+
+  beforeEach(async () => {
+    refuse.status = 0;
+    for (const as of [jordan, eva])
+      for (const name of ['phone', 'tablet'])
+        await call('DELETE', '/api/notifications', { endpoint: phone(name).endpoint }, as);
+    sent.length = 0;
+  });
+
+  it('tells the owner once that a guest says they paid', async () => {
+    await listen(phone('phone'), jordan);
+    await listen(phone('tablet', 'nl'), jordan);
+    const group = await ready();
+    expect(sent).toEqual([]);
+    const said = await say(group);
+    expect(said.body.groups.find((g) => g.id === group)).toMatchObject({
+      state: 'pending',
+      saidPaid: true,
+    });
+    await say(group);
+    await vi.waitFor(() => expect(sent).toHaveLength(2));
+    expect(titles()).toEqual([
+      'Anna and Bram paid €25.00',
+      'Anna en Bram hebben €\u00a025,00 betaald',
+    ]);
+    expect(sent[0]?.notification).toMatchObject({
+      body: 'Kerst. Check your bank.',
+      navigate: `${ORIGIN}/${bon.id}`,
+    });
+  });
+
+  it('tells nobody else, and nothing to an owner who did not ask', async () => {
+    await listen(phone('phone'), eva);
+    await say(await ready());
+    expect(sent).toEqual([]);
+  });
+
+  it('guesses after five minutes, unless the guest already said it', async () => {
+    const { guessPaid } = await import('./bons');
+    const { tell } = await import('./notices');
+    await listen(phone('phone'), jordan);
+    const later = Date.now() + 6 * 60_000;
+    const guess = (now?: number) => Promise.all(guessPaid(now).map(tell));
+
+    const group = await ready();
+    await guess(later);
+    expect(sent, 'they never went to pay').toEqual([]);
+    await call('POST', `${url}/${group}/went-to-pay`);
+    await guess();
+    expect(sent, 'too soon').toEqual([]);
+    await guess(later);
+    await guess(later);
+    await say(group);
+    expect(titles()).toEqual(['Did Anna and Bram pay €25.00?']);
+
+    // Another amount is another payment.
+    await call('POST', `${url}/${group}/reopen`);
+    await tap(group, WINE, [1, 2]);
+    await pay(group);
+    const again = (await bonNow()).groups.find((g) => g.id === group);
+    expect(again).toMatchObject({ state: 'pending', saidPaid: false });
+    await call('POST', `${url}/${group}/went-to-pay`);
+    await say(group);
+    await guess(later);
+    expect(titles().slice(1)).toEqual(['Anna and Bram paid €61.00']);
+  });
+
+  it('sends only to the push services of browsers', async () => {
+    const bad = [
+      'http://web.push.apple.com/x',
+      'https://192.168.1.1/x',
+      'https://push.apple.com.evil.example/x',
+      'https://web.push.apple.com@evil.example/x',
+      'https://evil.example/https://web.push.apple.com/x',
+    ];
+    for (const endpoint of bad)
+      expect((await listen({ ...phone('phone'), endpoint })).status, endpoint).toBe(400);
+    expect((await listen(phone('phone'), 'stranger@example.com')).status).toBe(401);
+  });
+
+  it('forgets a phone that took its permission back', async () => {
+    await listen(phone('phone'), jordan);
+    refuse.status = 410;
+    await say(await ready());
+    refuse.status = 0;
+    bon = (await call('POST', '/api/bons', input())).body;
+    url = `/api/b/${bon.token}`;
+    await say(await ready());
+    expect(sent).toEqual([]);
+  });
+
+  it('only believes someone who has something to pay', async () => {
+    const group = await enter(1);
+    expect((await say(group)).body.error).toBe('locked');
+  });
 });

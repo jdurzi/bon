@@ -357,3 +357,28 @@ it('keeps older bills in the currency they were made in', async () => {
   expect(await currencies(await start({ ...single, CURRENCY: 'usd' }))).toEqual(['USD']);
   expect(await currencies(await start({ ...single, CURRENCY: 'AUD' }))).toEqual(['USD']);
 });
+
+it('sends notifications only to where the owner is signed in', async () => {
+  const bon = await start(password);
+  const { sqlite } = await import('./db');
+  const phones = () => sqlite.prepare('SELECT count(*) AS n FROM push_subscription').get();
+  const { cookie } = await bon.signIn('correct horse');
+  const phone = {
+    endpoint: 'https://web.push.apple.com/phone',
+    keys: { p256dh: 'BKey', auth: 'auth' },
+    language: 'en',
+  };
+  expect((await bon.send('PUT', '/api/notifications', phone)).statusCode).toBe(401);
+  expect((await bon.send('PUT', '/api/notifications', phone, { cookie })).statusCode).toBe(200);
+  expect(phones()).toEqual({ n: 1 });
+  await bon.send('POST', '/api/auth/sign-out', {}, { cookie });
+  expect(phones()).toEqual({ n: 0 });
+});
+
+it('has nothing to do with notifications when they are off', async () => {
+  const bon = await start({ ...single, NOTIFICATIONS: 'off' });
+  expect((await bon.me('')).json()).toMatchObject({ pushKey: null });
+  expect((await bon.send('PUT', '/api/notifications', {})).statusCode).toBe(404);
+  const { pushKey } = (await (await start(single)).me('')).json();
+  expect(pushKey).toMatch(/^B[\w-]{86}$/);
+});

@@ -47,3 +47,22 @@ async function keep(cache, kept, response) {
   for (const old of await cache.keys()) await cache.delete(old);
   await cache.put(PAGE, response);
 }
+
+/** Only for an owner who switched it on. The server writes the text; see notices.ts. */
+self.addEventListener('push', (event) => {
+  const { title, navigate, ...options } = event.data.json().notification;
+  const look = { icon: '/icon-192.png', badge: '/icon-mono.png', data: navigate };
+  event.waitUntil(self.registration.showNotification(title, { ...options, ...look }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(show(event.notification.data));
+});
+
+async function show(url) {
+  const [open] = await self.clients.matchAll({ type: 'window' });
+  if (!open) return self.clients.openWindow(url);
+  await open.focus();
+  return open.navigate(url);
+}

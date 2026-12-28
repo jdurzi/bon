@@ -5,6 +5,7 @@ import { type Group, hasPicks, members, owed } from '../../shared/split';
 import { db } from '../db';
 import { fail } from '../errors';
 import { claim, payerGroup, person } from '../schema';
+import { UNHEARD } from './said';
 
 export function dropEmptyGroups(b: BonView) {
   const used = new Set(
@@ -76,7 +77,7 @@ export function fixExtra(after: BonView, before: Group) {
   );
   if (amountCents <= paidCents) throw fail('nothing');
   db.update(payerGroup)
-    .set({ state: 'pending', amountCents, paidCents })
+    .set({ state: 'pending', amountCents, paidCents, ...UNHEARD })
     .where(eq(payerGroup.id, before.id))
     .run();
 }

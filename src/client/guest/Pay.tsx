@@ -46,10 +46,22 @@ export function Pay({ bon, token, group }: { bon: BonView; token: string; group:
   const beenThere = went === opened || storage.get(opened) !== null;
   const [copied, copyThis] = useCopied(2500);
   const copy = () => void copyThis(pasteCents(amount, first?.comma));
-  const goPay = (filled: boolean) => {
-    if (!filled) copy();
+  const goPay = () => {
+    // The phone is about to show another app, so this has to be on its way at once.
+    navigator.sendBeacon(`/api/b/${token}/${group}/went-to-pay`);
     storage.set(opened, '1');
     setWent(opened);
+  };
+  const [telling, setTelling] = useState(false);
+  const sayPaid = async () => {
+    setTelling(true);
+    try {
+      const told = await api<BonView>(`/api/b/${token}/${group}/said-paid`, 'POST');
+      await putBon(client, ['b', token, group], told);
+    } catch (e) {
+      fail(e);
+    }
+    setTelling(false);
   };
   const button = (way: PayWay, main: boolean) => (
     <WayButton
@@ -59,7 +71,11 @@ export function Pay({ bon, token, group }: { bon: BonView; token: string; group:
       currency={currency}
       text={text}
       main={main}
-      onOpen={goPay}
+      onOpen={(filled) => {
+        if (!filled) copy();
+        goPay();
+      }}
+      onCopy={goPay}
     />
   );
   if (adding && g.state === 'paid')
@@ -78,7 +94,10 @@ export function Pay({ bon, token, group }: { bon: BonView; token: string; group:
           <button
             type="button"
             className="amount"
-            onClick={copy}
+            onClick={() => {
+              copy();
+              if (!first) goPay(); // nowhere else to go from here
+            }}
             aria-label={`${t.copy} ${money(amount, currency)}`}
           >
             <span className="currency">{symbolOf(currency)}</span>
@@ -97,8 +116,20 @@ export function Pay({ bon, token, group }: { bon: BonView; token: string; group:
               </button>
             )}
           </div>
-          <p className="status">
-            {beenThere ? t.afterPay(bon.ownerName) : t.waiting(bon.ownerName)}
+          {beenThere && !g.saidPaid && (
+            <button
+              type="button"
+              className="primary wide said"
+              disabled={telling}
+              onClick={sayPaid}
+            >
+              <Check size={20} strokeWidth={2.5} aria-hidden />
+              {t.iPaid}
+            </button>
+          )}
+          <p className="status" role="status" data-told={g.saidPaid}>
+            {g.saidPaid && <Check size={18} strokeWidth={3} aria-hidden />}
+            {g.saidPaid ? t.toldOwner(bon.ownerName) : t.waiting(bon.ownerName)}
           </p>
         </section>
       ) : (

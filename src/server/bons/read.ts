@@ -50,6 +50,7 @@ function load(r: Row): BonView {
         state: payerGroup.state,
         amountCents: payerGroup.amountCents,
         paidCents: payerGroup.paidCents,
+        saidPaid: payerGroup.saidPaid,
       })
       .from(payerGroup)
       .where(eq(payerGroup.receiptId, r.id))

@@ -150,4 +150,5 @@ export const config = {
   currency: currency(),
   numbers: numbers(),
   photos: choice('PHOTOS', ['on', 'off'], 'on') === 'on',
+  notifications: choice('NOTIFICATIONS', ['on', 'off'], 'on') === 'on',
 };

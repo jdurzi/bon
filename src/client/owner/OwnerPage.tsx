@@ -13,6 +13,7 @@ import { BonList } from './BonList';
 import { Manage } from './Manage';
 import { SignIn } from './SignIn';
 import { SettingsSheet } from './settings';
+import { useKeepNotices } from './useNotices';
 
 // Without https there is none, and Bon works the same.
 navigator.serviceWorker?.register('/sw.js').catch(() => {});
@@ -31,6 +32,7 @@ export function OwnerPage({ path }: { path: string }) {
     staleTime: 60_000,
   });
   const client = useQueryClient();
+  useKeepNotices(me.data?.pushKey ?? null);
   if (me.error instanceof ApiError && me.error.code === 'auth') return <SignIn />;
   if (!me.data)
     return (

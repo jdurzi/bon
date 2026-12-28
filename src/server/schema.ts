@@ -73,6 +73,16 @@ export const ownerSetting = sqliteTable('owner_setting', {
   iban: text('iban').notNull().default(''),
   accountName: text('account_name').notNull().default(''),
 });
+/** A phone or browser that gets this owner's notifications, for as long as it is signed in. */
+export const pushSubscription = sqliteTable('push_subscription', {
+  endpoint: text('endpoint').primaryKey(),
+  ownerEmail: text('owner_email').notNull(),
+  /** Empty when Bon has no sign-in. */
+  sessionId: text('session_id').references(() => session.id, cascade),
+  p256dh: text('p256dh').notNull(),
+  auth: text('auth').notNull(),
+  language: text('language', { enum: ['en', 'nl'] }).notNull(),
+});
 export const line = sqliteTable('line', {
   id: text('id').primaryKey(),
   receiptId: text('receipt_id')
@@ -94,6 +104,12 @@ export const payerGroup = sqliteTable('payer_group', {
   amountCents: integer('amount_cents'),
   /** What had already come in when something was added after paying. */
   paidCents: integer('paid_cents').notNull().default(0),
+  /** When they last went to their bank for this amount, in milliseconds. */
+  wentAt: integer('went_at'),
+  /** They say it has been paid; only the owner can see whether it came in. */
+  saidPaid: integer('said_paid', { mode: 'boolean' }).notNull().default(false),
+  /** The owner has had a notification about this amount. */
+  told: integer('told', { mode: 'boolean' }).notNull().default(false),
 });
 export const person = sqliteTable('person', {
   id: text('id').primaryKey(),

@@ -50,6 +50,13 @@
       "when": 1798465073468,
       "tag": "0006_bill_currency",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1798469820366,
+      "tag": "0007_said_paid",
+      "breakpoints": true
     }
   ]
 }

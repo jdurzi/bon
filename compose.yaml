@@ -23,6 +23,7 @@ services:
       # CURRENCY: AUD
       # NUMBER_FORMAT: nl-NL # 78,50 for everyone; normally it follows each visitor's device
       # PHOTOS: "off" # saves 700 MB of memory on a small server
+      # NOTIFICATIONS: "off" # removes the option for everyone
 
     # Extra safety: Bon needs no more than this.
     read_only: true

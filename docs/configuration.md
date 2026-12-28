@@ -12,6 +12,7 @@ Bon is configured with environment variables. Add `_FILE` to any variable to rea
 | `CURRENCY` | `EUR` | ISO 4217 code for the first bill of a new user. After that, Bon suggests the currencies they use and are paid in. Currencies without two decimals, such as JPY, are not supported |
 | `NUMBER_FORMAT` | `auto` | `auto` uses the browser's locale. Set a locale such as `nl-NL` to use one format for everyone |
 | `PHOTOS` | `on` | `off` disables OCR. PDFs that contain text still work |
+| `NOTIFICATIONS` | `on` | `off` removes the option for everyone, see [Notifications](#notifications) |
 | `TRUST_PROXY` | private networks | IP addresses or ranges of your reverse proxy, comma-separated, or `none` |
 | `AUTH_SECRET` | generated | Secret for signing sessions. At least 32 characters |
 | `BANK_KEY` | generated | Key for encrypting payment details. 64 hex characters (`openssl rand -hex 32`) |
@@ -42,6 +43,16 @@ If you switch from a password to OIDC, existing bills are assigned to the first 
 ## No authentication
 
 With `AUTH=none`, anyone who can access Bon can manage all bills. Only use this behind a VPN or an authenticating proxy. If you use a proxy, allow `/b/*`, `/api/b/*` and `/assets/*` without authentication so guest links keep working.
+
+## Notifications
+
+Signed-in users can turn on notifications in Bon's settings. They are off until someone does, and guests never get them. Bon sends one when a guest taps "I've paid", or when a guest opened a payment link or copied the payment details and said nothing for 5 minutes. Bon does not check whether the money arrived.
+
+- Requires HTTPS. On iPhone and iPad, Bon also has to be on the home screen
+- The server needs outbound access to the push service of the browser: `*.push.apple.com`, `fcm.googleapis.com`, `*.push.services.mozilla.com` or `*.notify.windows.com`
+- The text is encrypted for the receiving device; the push service cannot read it
+- Signing out or changing the password stops them
+- If `AUTH_SECRET` changes, a device gets notifications again after opening Bon once
 
 ## Security
 
