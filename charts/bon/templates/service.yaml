@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "bon.name" . }}
+  labels: {{- include "bon.labels" . | nindent 4 }}
+spec:
+  selector: {{- include "bon.selector" . | nindent 4 }}
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

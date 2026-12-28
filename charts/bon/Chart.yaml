@@ -1,0 +1,13 @@
+apiVersion: v2
+name: bon
+description: Split the bill from a photo of the receipt. Everyone taps what they had and pays their part.
+type: application
+# A release fills in its own version for both.
+version: 0.0.0
+appVersion: latest
+home: https://github.com/jdurzi/bon
+sources:
+  - https://github.com/jdurzi/bon
+maintainers:
+  - name: Jordan Durzi
+    url: https://github.com/jdurzi

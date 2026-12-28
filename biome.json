@@ -6,7 +6,14 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!drizzle", "!package-lock.json", "!src/shared/fixture-ocr.json", "!**/*.md"]
+    "includes": [
+      "**",
+      "!drizzle",
+      "!package-lock.json",
+      "!src/shared/fixture-ocr.json",
+      "!**/*.md",
+      "!charts/*/templates"
+    ]
   },
   "formatter": {
     "indentStyle": "space",

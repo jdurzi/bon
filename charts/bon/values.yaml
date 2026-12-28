@@ -1,0 +1,34 @@
+# All settings: https://github.com/jdurzi/bon#settings
+env:
+  PUBLIC_URL: "" # the address people open, such as https://bon.example.com. Required
+  OWNER_NAME: "" # guests see who they pay
+  # DEFAULT_LANGUAGE: nl
+  # PHOTOS: "off" # saves 700 MB of memory; then lower the limit below
+# Name of a Secret with the settings that are secret: OWNER_PASSWORD, or OIDC_CLIENT_SECRET.
+existingSecret: ""
+
+# Uses the host in PUBLIC_URL.
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  tlsSecret: "" # for https with this certificate
+
+# Holds every bill. It stays when you uninstall.
+persistence:
+  size: 1Gi
+  storageClass: "" # empty for the default of your cluster
+  existingClaim: ""
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    memory: 1Gi
+
+image:
+  repository: ghcr.io/jdurzi/bon
+  tag: "" # empty for the version of this chart
+
+nodeSelector: {}
