@@ -305,3 +305,24 @@ test('a Dutch phone shows a comma, also with Bon in English', async ({ page, bro
   await button(anna, 'Next').click();
   await expect(button(anna, /^Copy €/)).toContainText('15,00');
 });
+
+test('a receipt that came as a PDF is read without a photo', async ({ page, browser }) => {
+  const paper = await (await browser.newContext()).newPage();
+  await paper.setContent(`<h1>Bistro Example</h1><table width="400">
+    <tr><td>2 Steak</td><td align="right">40,00</td></tr>
+    <tr><td>2 Tea</td><td align="right">7,00</td></tr>
+    <tr><td>Total</td><td align="right">47,00</td></tr></table>`);
+  const buffer = await paper.pdf();
+  let asked = 0;
+  page.on('request', (r) => {
+    if (r.url().endsWith('/api/ocr')) asked++;
+  });
+  await page.goto('/new');
+  await expect(button(page, 'Take a photo')).toBeVisible();
+  const chooser = page.waitForEvent('filechooser');
+  await button(page, 'Photo or PDF').click();
+  await (await chooser).setFiles({ name: 'receipt.pdf', mimeType: 'application/pdf', buffer });
+  await expect(page.getByRole('status').filter({ hasText: 'Adds up' })).toBeVisible();
+  await expect(button(page, /Steak/).first()).toBeVisible();
+  expect(asked).toBe(0);
+});

@@ -85,6 +85,7 @@ app.setErrorHandler((error, req, reply) => {
 // Writes must come from the app itself (better-auth checks its own routes).
 app.addHook('onRequest', async (req, reply) => {
   reply.header('X-Robots-Tag', 'noindex, nofollow');
+  reply.header('Permissions-Policy', 'camera=(), geolocation=(), microphone=()');
   if (!isApi(req)) return;
   reply.header('Cache-Control', 'private, no-store');
   if (req.method !== 'GET' && !isApi(req, '/api/auth/') && req.headers.origin !== origin)

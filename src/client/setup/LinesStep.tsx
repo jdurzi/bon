@@ -73,11 +73,9 @@ export function LinesStep(props: StepProps & { photos: Photos; canRead: boolean 
               <img src={url} alt="" />
             </button>
           ))}
-          {props.canRead && (
-            <PhotoButton photos={photos} className="add" label={t.addPhoto}>
-              <Camera size={20} aria-hidden />
-            </PhotoButton>
-          )}
+          <PhotoButton photos={photos} canRead={props.canRead} className="add" label={t.addPhoto}>
+            <Camera size={20} aria-hidden />
+          </PhotoButton>
           {photos.reading && (
             <span className="reading" role="status">
               {t.reading}
