@@ -1,6 +1,7 @@
 // Keeps the bills with their owner when the way to sign in changes.
+
 import { eq } from 'drizzle-orm';
-import { SINGLE_OWNER } from '../shared/api';
+import { SINGLE_OWNER } from '../shared/single-owner';
 import { config } from './config';
 import { db } from './db';
 import { ownerSetting, receipt, user } from './schema';

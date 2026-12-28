@@ -10,13 +10,9 @@ COPY . .
 RUN npm run build
 # Only the packages with native code, for the processor the image is for.
 ARG TARGETARCH
-RUN arch=$(echo "$TARGETARCH" | sed s/amd64/x64/) \
-  && npm ci --omit=dev --ignore-scripts --no-audit --no-fund --os=linux --cpu="$arch" --libc=glibc \
-  && cd node_modules \
-  && rm -rf better-sqlite3/deps better-sqlite3/src \
-  && find better-sqlite3/prebuilds -type f ! -name "linux-$arch.node" -delete \
-  && find onnxruntime-node/bin -mindepth 3 -maxdepth 3 ! -path "*/linux/$arch" -exec rm -rf {} + \
-  && mkdir /data
+SHELL ["/bin/bash", "-c"]
+RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund --os=linux --cpu="${TARGETARCH/amd64/x64}" --libc=glibc
+RUN node scripts/trim-packages.mjs "${TARGETARCH/amd64/x64}" && mkdir /data
 
 # Only Node and what it needs: no shell, no package manager, no root.
 FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:5fdb66b60fd1637afb585b529db7d4a3c58df77d6deecae93e6fb918844497fe

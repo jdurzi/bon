@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { OAuth2Server } from 'oauth2-mock-server';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
-import { SINGLE_OWNER } from '../shared/api';
+import { SINGLE_OWNER } from '../shared/single-owner';
 
 /** A real OpenID Connect provider on this machine, that says whatever the test wants. */
 const provider = new OAuth2Server();
@@ -229,5 +229,6 @@ it('explains a missing or wrong setting', async () => {
   expect(await problem({ ...password, DEFAULT_LANGUAGE: 'de' })).toContain('en, nl');
   expect(await problem({ ...password, CURRENCY: 'JPY' })).toContain('two decimals');
   expect(await problem({ ...password, CURRENCY: 'euro' })).toContain('two decimals');
+  expect(await problem({ ...password, NUMBER_FORMAT: 'comma, please' })).toContain('nl-NL');
   expect(existsSync(join(dir, 'bon.db'))).toBe(false);
 });

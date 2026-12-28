@@ -40,6 +40,7 @@ Put a reverse proxy with https in front; on another machine, change `127.0.0.1` 
 | `OIDC_PROVIDER_ID` | `oidc` | The last part of the callback |
 | `DEFAULT_LANGUAGE` | `en` | `en` or `nl`. Everyone can switch |
 | `CURRENCY` | `EUR` | A code such as `USD` or `GBP` |
+| `NUMBER_FORMAT` | `auto` | `auto` follows each visitor's own device. Or one for everyone, such as `nl-NL` (78,50) or `en-GB` (78.50) |
 | `PHOTOS` | `on` | `off` hides photo reading, which needs about 700 MB of memory while it works. The rest uses about 60 MB |
 | `TRUST_PROXY` | private networks | Addresses of your reverse proxy, or `none` |
 | `AUTH_SECRET` | made for you | Signs the sessions |
@@ -59,6 +60,7 @@ Anyone with a guest link can pick for anyone on that bill, so share it only with
 npm install
 npm run models   # only for reading photos
 npm run dev      # http://localhost:5173
+npm run seed     # an example dinner, while dev is running
 ```
 
 `npm run check`, `npm test` and `npm run test:e2e` (after `npm run build`) check everything.

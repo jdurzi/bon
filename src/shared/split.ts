@@ -17,7 +17,7 @@ export type Group = {
   paidCents: number;
 };
 /** treat: this person had it, but the owner pays their part. */
-export type Claim = {
+type Claim = {
   lineId: string;
   slot: number;
   personId: string;

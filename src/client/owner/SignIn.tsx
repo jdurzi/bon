@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
-import { SINGLE_OWNER, type SignInInfo } from '../../shared/api';
+import type { SignInInfo } from '../../shared/api';
+import { SINGLE_OWNER } from '../../shared/single-owner';
 import { ApiError, api } from '../api';
 import { useCopy } from '../i18n';
 import { useFail, useToast } from '../toasts';

@@ -1,7 +1,7 @@
 // Turns text from a receipt (OCR boxes, or pasted text) into lines with a quantity and price.
 
 export type Word = { text: string; x: number; y: number; w: number; h: number };
-export type ParsedLine = { name: string; qty: number; cents: number; table: boolean };
+type ParsedLine = { name: string; qty: number; cents: number; table: boolean };
 export type Parsed = { title: string; lines: ParsedLine[]; totalCents: number | null };
 
 const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
@@ -40,7 +40,7 @@ export function tilt(input: Word[]): number {
 }
 
 /** Joins OCR boxes that sit on the same printed line. */
-export function wordsToRows(input: Word[]): string[] {
+function wordsToRows(input: Word[]): string[] {
   const words = usable(input);
   if (!words.length) return [];
   const slope = tilt(input);
@@ -107,7 +107,7 @@ const clean = (s: string) =>
     .replace(/^[\s.:_-]+/, '')
     .trim();
 
-export function parseRows(input: string[]): Parsed {
+function parseRows(input: string[]): Parsed {
   let rows = input.map((r) => r.trim().replace(/\s{3,}/g, '  ')).filter(Boolean);
 
   // Text copied from a photo can list all names first and all prices after.

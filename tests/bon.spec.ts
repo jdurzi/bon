@@ -287,3 +287,21 @@ test('typing lines: the total follows, and a line stays open while you work in i
   await expect(page.getByLabel('Total')).toHaveAttribute('placeholder', '15.50');
   await expect(button(page, 'Next')).toBeEnabled();
 });
+
+test('a Dutch phone shows a comma, also with Bon in English', async ({ page, browser }) => {
+  const link = await makeBon(
+    page,
+    async () => {
+      await button(page, 'Amount').click();
+      await page.getByLabel('What was it for?').fill('Cinema');
+      await page.getByRole('textbox', { name: 'Amount' }).fill('45');
+    },
+    ['Anna', 'Bram'],
+    'https://bunq.me/example',
+  );
+  const anna = await (await browser.newContext({ locale: 'nl-NL' })).newPage();
+  await anna.goto(link);
+  await button(anna, 'Anna').click();
+  await button(anna, 'Next').click();
+  await expect(button(anna, /^Copy €/)).toContainText('15,00');
+});

@@ -1,6 +1,6 @@
 import type { ErrorCode } from '../shared/api';
 
-export const STATUS: Partial<Record<ErrorCode, number>> = {
+const STATUS: Partial<Record<ErrorCode, number>> = {
   auth: 401,
   gone: 404,
   bad: 400,
