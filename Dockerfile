@@ -7,7 +7,7 @@ RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY scripts/get-models.mjs scripts/
 RUN node scripts/get-models.mjs
 COPY . .
-RUN npm test && npm run build
+RUN npm run build
 # Only the packages with native code, for the processor the image is for.
 ARG TARGETARCH
 RUN arch=$(echo "$TARGETARCH" | sed s/amd64/x64/) \

@@ -1,18 +1,32 @@
 name: CI
 on:
-  push:
-    branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, edited]
   workflow_call:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-ci
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # The title becomes the commit on main, and decides the next version.
+      - name: Check the pull request title
+        if: github.event_name == 'pull_request'
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          types='feat|fix|perf|docs|refactor|test|build|ci|chore'
+          if ! grep -qE "^($types)(\(.+\))?!?: .+" <<< "$TITLE"; then
+            echo "::error::Start the title with a type, such as 'fix: '. See CONTRIBUTING.md."
+            exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -21,8 +35,24 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci --ignore-scripts
+      - run: npm audit --audit-level=high
       - run: npm run check
       - run: npm test
       - run: npm run build
       - run: npx playwright install --with-deps chromium-headless-shell
       - run: npm run test:e2e
+
+  image:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the image and start it
+        run: |
+          docker build -t bon .
+          docker run -d --name bon --read-only --tmpfs /tmp --cap-drop ALL -p 3000:3000 \
+            -e PUBLIC_URL=http://localhost:3000 -e OWNER_NAME=Test -e OWNER_PASSWORD=only-for-this-test bon
+          curl -fsS --retry 10 --retry-all-errors --retry-delay 1 http://localhost:3000/health || { docker logs bon; exit 1; }
