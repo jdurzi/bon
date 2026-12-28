@@ -6,6 +6,7 @@ import * as schema from './schema';
 
 export const sqlite = new Database(config.database);
 sqlite.pragma('journal_mode = WAL');
+sqlite.pragma('secure_delete = ON');
 sqlite.pragma('foreign_keys = ON');
 sqlite.pragma('busy_timeout = 5000');
 export const db = drizzle(sqlite, { schema });

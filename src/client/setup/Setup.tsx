@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { BonInput, BonView, Me } from '../../shared/api';
 import type { Parsed } from '../../shared/parse-receipt';
 import { tidyLink } from '../../shared/pay-link';
@@ -13,7 +13,7 @@ import {
   addReading,
   check,
   type Draft,
-  drafts,
+  draftsFor,
   fromBon,
   isBlank,
   newLine,
@@ -30,13 +30,14 @@ export function Setup({ me, bon }: { me: Me; bon?: BonView }) {
   const fail = useFail();
   const share = useShare();
   const client = useQueryClient();
+  const drafts = useMemo(() => draftsFor(me.draftScope), [me.draftScope]);
   const [id, setId] = useState(bon?.id);
   const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState<Draft>(() => {
     const fresh = startDraft(me, bon);
     const kept = bon?.open ? null : drafts.get(bon?.id);
-    return { ...fresh, ...kept, payUrl: kept?.payUrl || fresh.payUrl };
+    return { ...fresh, ...kept, payUrl: kept?.payUrl ?? fresh.payUrl };
   });
   const update = (change: Partial<Draft>) => setDraft((d) => ({ ...d, ...change }));
   const read = (r: Parsed) => setDraft((d) => addReading(d, r));
@@ -54,7 +55,7 @@ export function Setup({ me, bon }: { me: Me; bon?: BonView }) {
     if (shared || done.current) return;
     if (started) drafts.set(id, draft);
     else drafts.drop(id);
-  }, [shared, id, draft, started]);
+  }, [shared, id, draft, started, drafts]);
 
   const goTo = (n: number) => {
     setStep(n);

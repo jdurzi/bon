@@ -130,6 +130,9 @@ export const unclaimedCents = (bill: Bill) =>
 export const finished = (bill: Bill) =>
   bill.lines.length > 0 &&
   !unclaimed(bill).length &&
+  // Older bills may have lost a shared top-up after another payer confirmed their share.
+  bill.groups.reduce((sum, g) => sum + receivedCents(g), 0) >=
+    bill.lines.reduce((sum, line) => sum + line.cents, 0) &&
   bill.people.every(
     (p) =>
       personState(bill, p) === 'paid' ||

@@ -50,6 +50,7 @@ helm install bon oci://ghcr.io/jdurzi/charts/bon --values values.yaml --set exis
 | `NUMBER_FORMAT` | `auto` | `auto` follows each visitor's own device. Or one for everyone, such as `nl-NL` (78,50) or `en-GB` (78.50) |
 | `PHOTOS` | `on` | `off` turns off photo reading, which needs about 700 MB of memory while it works. A PDF with text in it still works. The rest uses about 60 MB |
 | `TRUST_PROXY` | private networks | Addresses of your reverse proxy, or `none` |
+| `BANK_KEY` | made for you | Encrypts saved bank details. Use `BANK_KEY_FILE` for a mounted secret |
 | `AUTH_SECRET` | made for you | Signs the sessions |
 | `PORT`, `LOG_LEVEL` | `3000`, `info` | |
 
@@ -60,6 +61,16 @@ With `AUTH=none`, everyone who can open Bon can change every bill. Only use it b
 Your bills stay yours when you switch between a password and `oidc`; with several `OWNER_EMAILS`, the first one gets them.
 
 Anyone with a guest link can pick for anyone on that bill, so share it only with the people on it. Guests cannot confirm payments or see your other bills.
+
+## Bank details and backups
+
+Bon encrypts the saved IBAN and account holder's name together with AES-256-GCM. Each save uses a fresh nonce and binds the record to the owner. Payment links and receipt contents remain readable in SQLite. Use HTTPS and treat the guest link as private. Anyone with it can select a payer and see the transfer details once the amount is fixed.
+
+By default Bon generates a separate key in `/data/bank.key` with owner-only permissions. This protects a copy of the database alone. Anyone with both the volume and the key can read the details. For stronger separation, mount a secret outside the data volume and set `BANK_KEY_FILE` to its path. For a new installation, generate 32 random bytes as 64 hex characters with `openssl rand -hex 32`. To move an existing installation to a secret, use the exact contents of its current key file, verify the restart, then remove the redundant volume copy.
+
+**Back up the key separately and securely.** Losing it makes encrypted details unrecoverable. Bon refuses to start if it cannot authenticate them. Changing `AUTH_SECRET` does not change the bank key.
+
+Before upgrading, make a protected backup. On first startup Bon encrypts existing bank details and clears the old columns. Earlier backups and snapshots can still contain plaintext. To roll back, restore the matching pre-upgrade backup. Finish unsaved browser drafts before upgrading, since Bon cannot safely assign older local drafts to an owner.
 
 ## Development
 

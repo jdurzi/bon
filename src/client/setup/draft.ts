@@ -64,7 +64,7 @@ export function startDraft(me: Me, bon?: BonView): Draft {
     ...fromBon(bon),
     title: bon.title,
     total: formatCents(bon.totalCents),
-    payUrl: bon.payUrl || me.payUrl,
+    payUrl: bon.payUrl,
     simple: bon.lines.length === 1 && !!first?.table && first.name === bon.title,
   };
 }
@@ -145,16 +145,18 @@ function isDraft(d: Partial<Draft> | null): d is Draft {
 }
 
 /** Unfinished work stays on this device until it is shared, so closing the page loses nothing. */
-const key = (id?: string) => `draft:${id ?? 'new'}`;
-export const drafts = {
-  get(id?: string): Draft | null {
-    try {
-      const draft = JSON.parse(storage.get(key(id)) ?? 'null');
-      return isDraft(draft) ? draft : null;
-    } catch {
-      return null;
-    }
-  },
-  set: (id: string | undefined, draft: Draft) => storage.set(key(id), JSON.stringify(draft)),
-  drop: (id?: string) => storage.drop(key(id)),
-};
+export function draftsFor(scope: string) {
+  const key = (id?: string) => `draft:${scope}:${id ?? 'new'}`;
+  return {
+    get(id?: string): Draft | null {
+      try {
+        const draft = JSON.parse(storage.get(key(id)) ?? 'null');
+        return isDraft(draft) ? draft : null;
+      } catch {
+        return null;
+      }
+    },
+    set: (id: string | undefined, draft: Draft) => storage.set(key(id), JSON.stringify(draft)),
+    drop: (id?: string) => storage.drop(key(id)),
+  };
+}

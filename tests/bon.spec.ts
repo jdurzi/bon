@@ -326,3 +326,58 @@ test('a receipt that came as a PDF is read without a photo', async ({ page, brow
   await expect(button(page, /Steak/).first()).toBeVisible();
   expect(asked).toBe(0);
 });
+
+test('switching owners without signing out isolates new drafts', async ({ page }) => {
+  let draftScope = 'first';
+  await page.route('**/api/me', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), draftScope } });
+  });
+  await page.goto('/new');
+  await button(page, 'Amount').click();
+  const title = page.getByLabel('What was it for?');
+  await title.fill('Private dinner');
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('bon:draft:first:new')))
+    .toContain('Private dinner');
+  draftScope = 'second';
+  await page.reload();
+  await button(page, 'Amount').click();
+  await expect(title).toHaveValue('');
+  draftScope = 'first';
+  await page.reload();
+  await expect(title).toHaveValue('Private dinner');
+});
+
+test('editing a transfer-only bill keeps the payment link empty', async ({ page }) => {
+  await page.route('**/api/me', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: {
+        ...(await response.json()),
+        payUrl: 'https://bunq.me/default',
+        iban: 'NL91ABNA0417164300',
+      },
+    });
+  });
+  await page.route('**/api/bons/example', (route) =>
+    route.fulfill({
+      json: {
+        id: 'example',
+        open: true,
+        title: 'Dinner',
+        totalCents: 1000,
+        payUrl: '',
+        people: [{ id: 'p', name: 'Anna', owner: false, color: 1, groupId: null }],
+        lines: [{ id: 'l', name: 'Dinner', table: true, qty: 1, cents: 1000 }],
+        groups: [],
+        claims: [],
+      },
+    }),
+  );
+  await page.goto('/example/edit');
+  await button(page, 'Next').click();
+  await button(page, 'Next').click();
+  await expect(linkField(page)).toHaveValue('');
+});

@@ -71,7 +71,7 @@ export function OwnerPage({ path }: { path: string }) {
       {!id ? (
         <BonList />
       ) : id === 'new' ? (
-        <Setup key="new" me={me.data} />
+        <Setup key={me.data.draftScope} me={me.data} />
       ) : (
         <BonPage key={id} id={id} edit={sub === 'edit'} me={me.data} />
       )}
@@ -89,5 +89,5 @@ function BonPage({ id, edit, me }: { id: string; edit: boolean; me: Me }) {
   if (q.error && (gone || !q.data))
     return <LoadError error={q.error} onRetry={() => q.refetch()} />;
   if (!q.data) return null;
-  return edit ? <Setup key="edit" me={me} bon={q.data} /> : <Manage bon={q.data} />;
+  return edit ? <Setup key={me.draftScope} me={me} bon={q.data} /> : <Manage bon={q.data} />;
 }

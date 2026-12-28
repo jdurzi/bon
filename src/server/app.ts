@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import helmet from '@fastify/helmet';
@@ -142,6 +143,7 @@ await app.register(async (scope) => {
   );
 
   const me = (o: bons.Owner): Me => ({
+    draftScope: createHmac('sha256', config.secret).update(`draft:${o.email}`).digest('base64url'),
     name: o.name,
     ...bons.settings(o.email),
     photos: config.photos,

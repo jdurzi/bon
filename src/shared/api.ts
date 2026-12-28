@@ -28,6 +28,7 @@ export type BonSummary = {
   finished: boolean;
 };
 export type Me = {
+  draftScope: string;
   name: string;
   payUrl: string;
   iban: string;

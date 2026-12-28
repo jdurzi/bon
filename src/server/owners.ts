@@ -2,19 +2,30 @@
 
 import { eq } from 'drizzle-orm';
 import { SINGLE_OWNER } from '../shared/single-owner';
+import { decryptBank, encryptBank, migrateBankDetails } from './bank';
 import { config } from './config';
 import { db } from './db';
 import { ownerSetting, receipt, user } from './schema';
 
 function move(from: string, to: string) {
+  if (from === to) return;
   db.update(receipt).set({ ownerEmail: to }).where(eq(receipt.ownerEmail, from)).run();
   // Settings the new owner already has win.
   const has = db.select().from(ownerSetting).where(eq(ownerSetting.email, to)).get();
   if (has) db.delete(ownerSetting).where(eq(ownerSetting.email, from)).run();
-  else db.update(ownerSetting).set({ email: to }).where(eq(ownerSetting.email, from)).run();
+  else {
+    const row = db.select().from(ownerSetting).where(eq(ownerSetting.email, from)).get();
+    if (!row) return;
+    const bankDetails = encryptBank(to, decryptBank(from, row.bankDetails));
+    db.update(ownerSetting)
+      .set({ email: to, bankDetails })
+      .where(eq(ownerSetting.email, from))
+      .run();
+  }
 }
 
-export const settleOwners = () =>
+export function settleOwners() {
+  migrateBankDetails();
   db.transaction(() => {
     const { signIn } = config;
     if (signIn.method === 'oidc') {
@@ -28,3 +39,4 @@ export const settleOwners = () =>
     const owners = db.selectDistinct({ email: receipt.ownerEmail }).from(receipt).all();
     if (owners.length === 1 && owners[0]) move(owners[0].email, SINGLE_OWNER);
   });
+}

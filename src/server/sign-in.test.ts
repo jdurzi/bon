@@ -1,6 +1,6 @@
 // Each way to sign in, in a fresh server with its own settings and database.
 
-import { existsSync, mkdtempSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { OAuth2Server } from 'oauth2-mock-server';
@@ -231,4 +231,85 @@ it('explains a missing or wrong setting', async () => {
   expect(await problem({ ...password, CURRENCY: 'euro' })).toContain('two decimals');
   expect(await problem({ ...password, NUMBER_FORMAT: 'comma, please' })).toContain('nl-NL');
   expect(existsSync(join(dir, 'bon.db'))).toBe(false);
+});
+
+const single = { AUTH: 'none', OWNER_NAME: 'Jordan' };
+const bank = {
+  iban: 'NL91ABNA0417164300',
+  accountName: 'J. Example',
+  payUrl: 'https://bunq.me/test',
+};
+
+it('keeps encrypted settings across single-owner restarts and sign-in changes', async () => {
+  const first = await start(single);
+  expect((await first.send('PUT', '/api/me', bank)).statusCode).toBe(200);
+  expect((await first.send('POST', '/api/bons', { ...bill, payUrl: '' })).statusCode).toBe(200);
+  const { sqlite } = await import('./db');
+  const raw = () => sqlite.prepare('SELECT * FROM owner_setting').get() as { bank_details: string };
+  const saved = raw();
+  expect(saved).toMatchObject({
+    iban: '',
+    account_name: '',
+    bank_details: expect.stringMatching(/^v1:/),
+  });
+  expect(JSON.stringify(saved)).not.toContain(bank.iban);
+  expect(JSON.stringify(saved)).not.toContain(bank.accountName);
+  expect(statSync(join(dir, 'bank.key')).mode & 0o777).toBe(0o600);
+  const again = await start(single);
+  expect((await again.me('')).json()).toMatchObject(bank);
+  await again.send('PUT', '/api/me', bank);
+  expect(raw().bank_details).not.toBe(saved.bank_details);
+  const moved = await start(oidc());
+  expect((await moved.me((await moved.viaProvider(jordan)).cookie)).json()).toMatchObject(bank);
+  const back = await start(password);
+  expect((await back.me((await back.signIn(password.OWNER_PASSWORD)).cookie)).json()).toMatchObject(
+    bank,
+  );
+});
+
+it('upgrades plaintext in place, and rejects wrong keys or modified records without losing data', async () => {
+  const settings = { ...single, BANK_KEY: 'ab'.repeat(32) };
+  await start(settings);
+  const { sqlite } = await import('./db');
+  sqlite
+    .prepare('INSERT INTO owner_setting(email,pay_url,iban,account_name) VALUES(?,?,?,?)')
+    .run(SINGLE_OWNER, bank.payUrl, bank.iban, bank.accountName);
+  const upgraded = await start(settings);
+  expect((await upgraded.me('')).json()).toMatchObject(bank);
+  expect(existsSync(join(dir, 'bank.key'))).toBe(false);
+  const saved = sqlite.prepare('SELECT * FROM owner_setting').get() as { bank_details: string };
+  expect(saved).toMatchObject({
+    iban: '',
+    account_name: '',
+    bank_details: expect.stringMatching(/^v1:/),
+  });
+  for (const suffix of ['', '-wal']) {
+    const file = join(dir, `bon.db${suffix}`);
+    if (!existsSync(file)) continue;
+    const bytes = readFileSync(file);
+    expect(bytes.includes(bank.iban)).toBe(false);
+    expect(bytes.includes(bank.accountName)).toBe(false);
+  }
+  await expect(start({ ...settings, BANK_KEY: 'cd'.repeat(32) })).rejects.toThrow(
+    'Cannot authenticate',
+  );
+  await expect(start(single)).rejects.toThrow('Missing bank.key');
+  expect((await (await start(settings)).me('')).json()).toMatchObject(bank);
+  sqlite
+    .prepare('UPDATE owner_setting SET bank_details=?')
+    .run(`${saved.bank_details.slice(0, -8)}AAAAAAAA`);
+  await expect(start(settings)).rejects.toThrow('Cannot authenticate');
+});
+
+it('accepts a separate secret file and binds the encrypted record to its owner', async () => {
+  const file = join(dir, 'external.key');
+  writeFileSync(file, `${'cd'.repeat(32)}\n`);
+  const settings = { ...single, BANK_KEY_FILE: file };
+  const first = await start(settings);
+  await first.send('PUT', '/api/me', bank);
+  expect((await (await start(settings)).me('')).json()).toMatchObject(bank);
+  expect(existsSync(join(dir, 'bank.key'))).toBe(false);
+  const { sqlite } = await import('./db');
+  sqlite.prepare('UPDATE owner_setting SET email=?').run('another@example.com');
+  await expect(start(settings)).rejects.toThrow('Cannot authenticate');
 });
