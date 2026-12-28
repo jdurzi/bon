@@ -495,7 +495,8 @@ describe('API', () => {
     const as = 'eva@example.com';
     const link = async () =>
       (await call<{ payUrl: string }>('GET', '/api/me', undefined, as)).body.payUrl;
-    const set = (payUrl: string) => call<{ payUrl: string }>('PUT', '/api/me', { payUrl }, as);
+    const set = (payUrl: string) =>
+      call<{ payUrl: string }>('PUT', '/api/me', { payUrl, iban: '', accountName: '' }, as);
     const jordans = (await call<{ payUrl: string }>('GET', '/api/me')).body.payUrl;
     expect((await set('https://bunq.me/eva-nieuw')).body.payUrl).toBe('https://bunq.me/eva-nieuw');
     for (const payUrl of ['https://tikkie.me/pay/y', 'https://bunq.me/iemandanders'])
@@ -659,6 +660,29 @@ describe('API', () => {
     });
     expect(headers['cache-control']).toBe('private, no-store');
     expect(headers['x-ratelimit-limit']).toBe('900');
+  });
+
+  it('shows an IBAN only once an amount is fixed, and can do without a link', async () => {
+    const as = 'eva@example.com';
+    const account = { payUrl: '', iban: 'nl91 abna 0417 1643 00', accountName: 'E. Jansen' };
+    const save = (s: object) => call('PUT', '/api/me', { ...account, ...s }, as);
+    expect((await call('POST', '/api/bons', input({ payUrl: '' }), as)).body.error).toBe('bad');
+    expect((await save({ iban: 'NL91 ABNA 0417 1643 01' })).status).toBe(400);
+    expect((await save({ accountName: ' ' })).status).toBe(400);
+    expect((await save({})).status).toBe(200);
+
+    bon = (await call('POST', '/api/bons', input({ payUrl: '' }), as)).body;
+    url = `/api/b/${bon.token}`;
+    const anna = await enter(1);
+    const seen = await call('GET', `${url}?group=${anna}`);
+    expect(JSON.stringify(seen.body)).not.toContain('NL91');
+    const shown = owed(bon, [bon.people[1]!.id]);
+    const paid = (await call('POST', `${url}/${anna}/pay`, { cents: shown })).body;
+    expect(paid.transfer).toEqual({ iban: 'NL91ABNA0417164300', name: 'E. Jansen' });
+    // The other owner's bills know nothing of it.
+    const mine = (await call('POST', '/api/bons', input())).body;
+    expect(mine.transfer).toBeNull();
+    await save({ iban: '', accountName: '' });
   });
 
   it('refuses writes from another site', async () => {

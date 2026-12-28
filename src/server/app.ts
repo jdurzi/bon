@@ -15,6 +15,7 @@ import {
   payInput,
   payUrlInput,
   type SignInInfo,
+  settingsInput,
   stateInput,
   topUpInput,
   treatInput,
@@ -148,16 +149,13 @@ await app.register(async (scope) => {
 
   const me = (o: bons.Owner): Me => ({
     name: o.name,
-    payUrl: bons.defaultPayUrl(o.email),
+    ...bons.settings(o.email),
     photos: config.photos,
     canSignOut: signIn.method !== 'none',
   });
   scope.get('/api/me', async (req) => me(req.owner));
   scope.put('/api/me', async (req) => {
-    bons.setDefaultPayUrl(
-      req.owner.email,
-      z.object({ payUrl: payUrlInput }).parse(req.body).payUrl,
-    );
+    bons.saveSettings(req.owner.email, settingsInput.parse(req.body));
     return me(req.owner);
   });
   scope.get<{ Params: { bon: string } }>('/api/mine/:bon', async (req) => ({
@@ -226,9 +224,11 @@ const web = resolve(process.env.WEB_DIR ?? './dist/web');
 if (existsSync(web)) {
   // Everyone starts in this language and can switch; the preview of a shared link follows it too.
   const texts = { en: 'Tap what you had.', nl: 'Tik aan wat je had.' };
-  const symbol = config.currency.replace(/[&"<>]/g, '');
   const page = readFileSync(resolve(web, 'index.html'), 'utf8')
-    .replace('<html lang="en">', `<html lang="${config.language}" data-currency="${symbol}">`)
+    .replace(
+      '<html lang="en">',
+      `<html lang="${config.language}" data-currency="${config.currency}">`,
+    )
     .replace(texts.en, texts[config.language]);
   const sendPage = (_req: FastifyRequest, reply: FastifyReply) =>
     reply.type('text/html; charset=utf-8').header('Cache-Control', 'no-cache').send(page);

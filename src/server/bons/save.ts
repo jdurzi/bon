@@ -6,7 +6,7 @@ import { db } from '../db';
 import { fail } from '../errors';
 import { claim, line, payerGroup, person, receipt } from '../schema';
 import { dropEmptyGroups, settleOwner } from './groups';
-import { rememberPayUrl } from './pay-url';
+import { rememberPayUrl, transferTo } from './payment';
 import { byId, type Owner } from './read';
 
 export const save = (id: string | null, input: BonInput, owner: Owner) =>
@@ -25,7 +25,8 @@ export const save = (id: string | null, input: BonInput, owner: Owner) =>
           input.lines.reduce((n, l) => n + l.cents, 0) !== input.totalCents
         )
           throw fail('sum');
-        if (!input.people.some((p) => !p.owner) || !input.payUrl) throw fail('bad');
+        if (!input.people.some((p) => !p.owner)) throw fail('bad');
+        if (!input.payUrl && !transferTo(owner.email)) throw fail('bad');
         rememberPayUrl(owner.email, input.payUrl);
       }
       // Only the owner's own part can be fixed here; it is worked out again below, whoever is left in it.

@@ -96,12 +96,10 @@ test('one amount: guests go straight to paying', async ({ page, browser }) => {
     'https://tikkie.me/pay/example',
   );
   const anna = await openAs(browser, link, 'Anna');
-  await expect(anna.getByRole('button', { name: /Copy amount/ })).toContainText('15.00');
+  await expect(anna.getByRole('button', { name: /^Copy €/ })).toContainText('15.00');
   // Other links stay exactly as they are.
-  await expect(anna.getByRole('link', { name: 'Pay now' })).toHaveAttribute(
-    'href',
-    'https://tikkie.me/pay/example',
-  );
+  const open = anna.getByRole('link', { name: 'Copy and open Tikkie' });
+  await expect(open).toHaveAttribute('href', 'https://tikkie.me/pay/example');
 });
 
 test('my own payment link is filled in, and one Tikkie leaves it alone', async ({ page }) => {
@@ -146,4 +144,36 @@ test('a guest link shows nothing of the owner, and other languages work', async 
   for (const secret of ['token', 'bon.local', 'tikkie']) expect(seen).not.toContain(secret);
   await button(guest, 'Nederlands').click();
   await expect(guest.getByRole('heading', { name: 'Wie ben je?' })).toBeVisible();
+});
+
+test('an IBAN next to the link, with everything ready to copy', async ({ page }) => {
+  // Settings belong to the owner, and other tests run at the same time.
+  await page.route('**/api/b/**', async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    const transfer = { iban: 'NL91ABNA0417164300', name: 'J. Example' };
+    await route.fulfill({ response, json: { ...body, transfer } });
+  });
+  const link = await makeBon(
+    page,
+    async () => {
+      await button(page, 'Amount').click();
+      await page.getByLabel('What was it for?').fill('Dinner');
+      await page.getByRole('textbox', { name: 'Amount' }).fill('45');
+    },
+    ['Anna', 'Bram'],
+    'https://revolut.me/example',
+  );
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto(link);
+  await button(page, 'Anna').click();
+  await button(page, 'Next').click();
+  await expect(page.getByRole('link', { name: 'Pay now' })).toHaveAttribute(
+    'href',
+    'https://revolut.me/example?currency=EUR&amount=1500&note=Anna%20-%20Dinner',
+  );
+  await button(page, 'Or transfer it yourself').click();
+  await button(page, /IBAN: NL91 ABNA 0417 1643 00/).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('NL91ABNA0417164300');
+  await expect(button(page, /Description: Anna - Dinner/)).toBeVisible();
 });

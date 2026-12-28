@@ -4,6 +4,7 @@ import { finished, personState } from '../../shared/split';
 import { db } from '../db';
 import { fail } from '../errors';
 import { claim, line, payerGroup, person, receipt } from '../schema';
+import { transferTo } from './payment';
 
 export type Row = typeof receipt.$inferSelect;
 
@@ -20,6 +21,7 @@ export function load(r: Row): BonView {
     totalCents: r.totalCents,
     open: r.open,
     payUrl: r.payUrl,
+    transfer: transferTo(r.ownerEmail),
     ownerName: r.ownerName,
     token: r.token,
     lines: lines.map((l) => ({
@@ -93,11 +95,12 @@ export function byToken(token: string): BonView {
   return load(r);
 }
 
-/** What a guest may see: never the token, and the payment link only once their amount is fixed. */
+/** What a guest may see: never the token, and where to pay only once their amount is fixed. */
 export function guestView(b: BonView, groupId?: string): BonView {
   const { token: _token, ...rest } = b;
   const mine = b.groups.find((g) => g.id === groupId);
-  return { ...rest, payUrl: mine && mine.state !== 'picking' ? b.payUrl : '' };
+  const fixed = !!mine && mine.state !== 'picking';
+  return { ...rest, payUrl: fixed ? b.payUrl : '', transfer: fixed ? b.transfer : null };
 }
 
 export const groupOf = (b: BonView, groupId: string) => {

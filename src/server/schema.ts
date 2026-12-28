@@ -62,10 +62,12 @@ export const receipt = sqliteTable('receipt', {
   ownerEmail: text('owner_email').notNull().default(''),
   ownerName: text('owner_name').notNull().default(''),
 });
-/** A permanent payment link, filled in on the next bon. */
+/** How this owner wants to be paid: a link for the next bon, and an account for transfers. */
 export const ownerSetting = sqliteTable('owner_setting', {
   email: text('email').primaryKey(),
   payUrl: text('pay_url').notNull(),
+  iban: text('iban').notNull().default(''),
+  accountName: text('account_name').notNull().default(''),
 });
 export const line = sqliteTable('line', {
   id: text('id').primaryKey(),

@@ -1,13 +1,18 @@
 import { z } from 'zod';
+import { isIban, tidyIban } from './iban';
 import type { Bill } from './split';
 
-/** What a page needs. payUrl is only filled in for the owner and for people whose amount is fixed. */
+/** For people who would rather make a transfer themselves. */
+export type Transfer = { iban: string; name: string };
+
+/** What a page needs. payUrl and transfer are only there for the owner and once someone's amount is fixed. */
 export type BonView = Bill & {
   id: string;
   title: string;
   totalCents: number;
   open: boolean;
   payUrl: string;
+  transfer: Transfer | null;
   ownerName: string;
   token?: string;
 };
@@ -22,7 +27,14 @@ export type BonSummary = {
   people: number;
   finished: boolean;
 };
-export type Me = { name: string; payUrl: string; photos: boolean; canSignOut: boolean };
+export type Me = {
+  name: string;
+  payUrl: string;
+  iban: string;
+  accountName: string;
+  photos: boolean;
+  canSignOut: boolean;
+};
 export type SignInInfo =
   | { method: 'oidc'; provider: string; name?: string }
   | { method: 'password'; email: string }
@@ -55,6 +67,14 @@ export const payUrlInput = z.union([
     .max(500)
     .refine((s) => URL.canParse(s) && new URL(s).protocol === 'https:'),
 ]);
+export const settingsInput = z
+  .object({
+    payUrl: payUrlInput,
+    iban: z.string().transform(tidyIban),
+    accountName: z.string().trim().max(70),
+  })
+  // Banks compare the name with the account, so one does not go without the other.
+  .refine((s) => (s.iban ? isIban(s.iban) && s.accountName : true));
 export const bonInput = z.object({
   title: z.string().trim().min(1).max(60),
   totalCents: cents,

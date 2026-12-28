@@ -1,0 +1,39 @@
+import { eq } from 'drizzle-orm';
+import type { Transfer } from '../../shared/api';
+import { isPersonal } from '../../shared/pay-link';
+import { db } from '../db';
+import { fail } from '../errors';
+import { ownerSetting, receipt } from '../schema';
+import { byId } from './read';
+
+type Settings = { payUrl: string; iban: string; accountName: string };
+
+export function settings(email: string): Settings {
+  const row = db.select().from(ownerSetting).where(eq(ownerSetting.email, email)).get();
+  return { payUrl: row?.payUrl ?? '', iban: row?.iban ?? '', accountName: row?.accountName ?? '' };
+}
+/** What the owner chose in their settings; empty means they want none. */
+export function saveSettings(email: string, chosen: Settings) {
+  db.insert(ownerSetting)
+    .values({ email, ...chosen })
+    .onConflictDoUpdate({ target: ownerSetting.email, set: chosen })
+    .run();
+}
+export function transferTo(email: string): Transfer | null {
+  const { iban, accountName } = settings(email);
+  return iban ? { iban, name: accountName } : null;
+}
+
+/** The first personal link is kept, as long as nothing was chosen; a Tikkie is for one bill. */
+export function rememberPayUrl(email: string, payUrl: string) {
+  if (isPersonal(payUrl))
+    db.insert(ownerSetting).values({ email, payUrl }).onConflictDoNothing().run();
+}
+
+export function setPayUrl(id: string, payUrl: string, email: string) {
+  const b = byId(id);
+  if (b.open && !payUrl && !b.transfer) throw fail('bad');
+  rememberPayUrl(email, payUrl);
+  db.update(receipt).set({ payUrl }).where(eq(receipt.id, id)).run();
+  return byId(id);
+}

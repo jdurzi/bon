@@ -130,5 +130,7 @@ it('explains a missing or wrong setting', async () => {
   expect(await problem({ ...oidc, OIDC_ISSUER: '' })).toContain('OIDC_ISSUER');
   expect(await problem({ ...oidc, OWNER_EMAILS: '' })).toContain('OWNER_EMAILS');
   expect(await problem({ ...password, DEFAULT_LANGUAGE: 'de' })).toContain('en, nl');
+  expect(await problem({ ...password, CURRENCY: 'JPY' })).toContain('two decimals');
+  expect(await problem({ ...password, CURRENCY: 'euro' })).toContain('two decimals');
   expect(existsSync(join(dir, 'bon.db'))).toBe(false);
 });

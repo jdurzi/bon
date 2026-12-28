@@ -1,21 +1,58 @@
-/** A personal bunq.me link (bunq.me/name) opens with the amount and description filled in. */
-export function isBunq(payUrl: string): boolean {
-  if (!URL.canParse(payUrl)) return false;
-  const u = new URL(payUrl);
-  return (
-    u.protocol === 'https:' &&
-    /^(www\.)?bunq\.me$/.test(u.hostname) &&
-    /^\/[^/]+\/?$/.test(u.pathname)
-  );
-}
+type Service = {
+  name: string;
+  host: RegExp;
+  /** People there type a comma, whatever language they read Bon in. */
+  comma?: boolean;
+  /** Makes a personal link open with everything filled in. */
+  fill?: (link: string, cents: number, text: string, currency: string) => string;
+};
 
-/** The link to open for this amount; links from other banks stay exactly as they are. */
-export function payLink(payUrl: string, cents: number, description: string): string {
-  if (!isBunq(payUrl)) return payUrl;
-  const u = new URL(payUrl);
-  const text = description.replace(/\s+/g, ' ').trim().slice(0, 100);
-  // Written by hand: URLSearchParams turns spaces into plus signs.
-  return `https://bunq.me${u.pathname.replace(/\/$/, '')}?amount=${(cents / 100).toFixed(2)}&description=${encodeURIComponent(text)}`;
+const services: Service[] = [
+  {
+    name: 'bunq',
+    host: /^(www\.)?bunq\.me$/,
+    fill: (link, cents, text) =>
+      `${link}?amount=${(cents / 100).toFixed(2)}&description=${encodeURIComponent(text)}`,
+  },
+  {
+    // Not described by Revolut, but it is what their own page reads.
+    name: 'Revolut',
+    host: /^(www\.)?revolut\.me$/,
+    fill: (link, cents, text, currency) =>
+      `${link}?currency=${currency}&amount=${cents}&note=${encodeURIComponent(text.slice(0, 64))}`,
+  },
+  { name: 'Tikkie', host: /^(www\.)?tikkie\.me$/, comma: true },
+  { name: 'Rabobank', host: /(^|\.)rabobank\.nl$/, comma: true },
+  { name: 'ING', host: /(^|\.)ing\.nl$/, comma: true },
+];
+
+const parse = (payUrl: string) => {
+  const url = URL.canParse(payUrl) ? new URL(payUrl) : null;
+  return url?.protocol === 'https:' ? url : null;
+};
+/** The payment service behind a link, when Bon knows it. */
+export function serviceOf(payUrl: string): Service | undefined {
+  const host = parse(payUrl)?.hostname ?? '';
+  return services.find((s) => s.host.test(host));
+}
+/** A link to someone's own page, such as bunq.me/name: it keeps working for every bill. */
+export const isPersonal = (payUrl: string) =>
+  !!serviceOf(payUrl)?.fill && /^\/[^/]+\/?$/.test(parse(payUrl)?.pathname ?? '');
+
+/** Whether the amount is already there when the link opens. bunq only knows euros. */
+export const fillsIn = (payUrl: string, currency: string) =>
+  isPersonal(payUrl) && (currency === 'EUR' || serviceOf(payUrl)?.name !== 'bunq');
+
+/** What the payment is for, within what banks accept. */
+export const paymentText = (text: string) => text.replace(/\s+/g, ' ').trim().slice(0, 100);
+
+/** The link to open for this amount; links Bon cannot fill in stay exactly as they are. */
+export function payLink(payUrl: string, cents: number, text: string, currency: string): string {
+  const url = parse(payUrl);
+  const fill = serviceOf(payUrl)?.fill;
+  if (!url || !fill || !fillsIn(payUrl, currency)) return payUrl;
+  const link = `https://${url.hostname.replace(/^www\./, '')}${url.pathname.replace(/\/$/, '')}`;
+  return fill(link, cents, paymentText(text), currency);
 }
 
 /** Good enough to share: a full https address. */

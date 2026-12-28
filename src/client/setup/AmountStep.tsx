@@ -1,7 +1,7 @@
 import { ArrowRight } from 'lucide-react';
 import { useRef } from 'react';
 import { useCopy } from '../i18n';
-import { currency, formatCents } from '../money';
+import { formatCents, symbol } from '../money';
 import { Paper, Rule } from '../ui';
 import { Steps } from './Steps';
 import type { StepProps } from './step';
@@ -29,7 +29,7 @@ export function AmountStep({ draft, checked, update, busy, onNext, footer }: Ste
         </header>
         <Rule />
         <label className="plain-amount">
-          <span className="currency">{currency}</span>
+          <span className="currency">{symbol}</span>
           <input
             ref={amount}
             className="num"

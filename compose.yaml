@@ -21,7 +21,7 @@ services:
       # OIDC_CLIENT_SECRET: from-your-provider
 
       # DEFAULT_LANGUAGE: nl
-      # CURRENCY_SYMBOL: $$ # a dollar sign is written twice here
+      # CURRENCY: USD
       # PHOTOS: "off" # saves 700 MB of memory on a small server
 
     # Extra safety: Bon needs no more than this.

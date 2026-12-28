@@ -1,11 +1,11 @@
 import { Check, Languages, RotateCcw, Trash2 } from 'lucide-react';
 import { AnimatePresence, animate, motion, useReducedMotion } from 'motion/react';
 import { type CSSProperties, type ReactNode, useEffect, useId, useRef, useState } from 'react';
-import { isBunq, tidyLink } from '../shared/pay-link';
+import { fillsIn, serviceOf, tidyLink } from '../shared/pay-link';
 import type { Person } from '../shared/split';
 import { ApiError } from './api';
 import { toggleLang, useCopy } from './i18n';
-import { formatCents, money } from './money';
+import { currency, formatCents, money } from './money';
 import { ToastArea, useErrorText } from './toasts';
 
 // Marker inks. Each is dark enough for white initials.
@@ -238,7 +238,14 @@ export function LinkField(props: {
 }) {
   const { t } = useCopy();
   const note = useId();
-  const bunq = isBunq(tidyLink(props.value));
+  const link = tidyLink(props.value);
+  const good = fillsIn(link, currency);
+  const name = serviceOf(link)?.name;
+  const about = () => {
+    if (name === 'Tikkie') return t.tikkieHint;
+    if (!good) return t.linkHint;
+    return name === 'Revolut' ? t.revolutHint : t.linkBunq;
+  };
   return (
     <>
       <input
@@ -255,9 +262,9 @@ export function LinkField(props: {
         onChange={(e) => props.onChange(e.target.value)}
         autoFocus={props.autoFocus}
       />
-      <p id={note} className="note link-note" data-ok={bunq}>
-        {bunq && <Check size={16} strokeWidth={3} aria-hidden />}
-        {bunq ? t.linkBunq : t.linkHint}
+      <p id={note} className="note link-note" data-ok={good}>
+        {good && <Check size={16} strokeWidth={3} aria-hidden />}
+        {about()}
       </p>
       {props.hint && <p className="note">{props.hint}</p>}
     </>

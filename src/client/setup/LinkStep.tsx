@@ -11,6 +11,8 @@ export function LinkStep(props: StepProps & { me: Me; shared: boolean; onBack: (
   const { draft, checked, update, busy, onNext, footer, me } = props;
   const { t } = useCopy();
   const { missing, adds } = checked;
+  const link = tidyLink(draft.payUrl);
+  const canPay = isLink(link) || (!link && !!me.iban);
   return (
     <>
       <Paper>
@@ -24,7 +26,7 @@ export function LinkStep(props: StepProps & { me: Me; shared: boolean; onBack: (
           onChange={(payUrl) => update({ payUrl })}
           autoFocus={!draft.payUrl}
         />
-        {me.payUrl && tidyLink(draft.payUrl) !== me.payUrl && (
+        {me.payUrl && link !== me.payUrl && (
           <div className="split">
             <button type="button" className="chip" onClick={() => update({ payUrl: me.payUrl })}>
               <LinkIcon size={16} aria-hidden />
@@ -32,6 +34,7 @@ export function LinkStep(props: StepProps & { me: Me; shared: boolean; onBack: (
             </button>
           </div>
         )}
+        {me.iban && <p className="note">{link ? t.ibanToo : t.ibanOnly}</p>}
         {!adds && (
           <p className="note warn">
             {t.errors.sum}{' '}
@@ -47,7 +50,7 @@ export function LinkStep(props: StepProps & { me: Me; shared: boolean; onBack: (
         <button
           type="button"
           className="primary grow"
-          disabled={!isLink(tidyLink(draft.payUrl)) || !adds || busy}
+          disabled={!canPay || !adds || busy}
           onClick={() => onNext()}
         >
           <Share size={20} aria-hidden />

@@ -1,5 +1,5 @@
 export * from './claims';
 export * from './pay';
-export * from './pay-url';
+export * from './payment';
 export * from './read';
 export * from './save';

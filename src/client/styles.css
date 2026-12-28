@@ -581,6 +581,19 @@ h1 {
   align-self: center;
   color: var(--soft);
 }
+.transfer {
+  margin-top: 16px;
+  text-align: left;
+}
+.transfer small {
+  display: block;
+}
+.sheet h3 {
+  margin-top: 24px;
+}
+.field + .field {
+  margin-top: 10px;
+}
 .status {
   color: var(--soft);
   display: flex;
@@ -970,6 +983,9 @@ main:focus {
   gap: 8px;
   color: var(--text);
   font-weight: 600;
+}
+.link-note svg {
+  flex: none;
 }
 .after.erase {
   margin: -8px 0 -12px;

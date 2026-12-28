@@ -80,6 +80,18 @@ function signIn() {
   };
 }
 
+function currency(): string {
+  const code = (read('CURRENCY') ?? 'EUR').toUpperCase();
+  const style = { style: 'currency', currency: code } as const;
+  const known = Intl.supportedValuesOf('currency').includes(code);
+  const decimals =
+    known && new Intl.NumberFormat('en', style).resolvedOptions().maximumFractionDigits;
+  // All amounts are in hundredths, so yen and dinars do not fit.
+  if (decimals !== 2)
+    throw new Error('CURRENCY must be a code with two decimals, such as EUR, USD or GBP');
+  return code;
+}
+
 const url = production
   ? required('PUBLIC_URL', 'the address people open')
   : (read('PUBLIC_URL') ?? 'http://localhost:5173');
@@ -94,6 +106,6 @@ export const config = {
   secret: secret(),
   signIn: signIn(),
   language: choice('DEFAULT_LANGUAGE', ['en', 'nl'], 'en'),
-  currency: read('CURRENCY_SYMBOL') ?? '€',
+  currency: currency(),
   photos: choice('PHOTOS', ['on', 'off'], 'on') === 'on',
 };

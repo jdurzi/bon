@@ -10,7 +10,8 @@ Scan a receipt, share one link, and everyone taps what they had. Bon works out w
 
 - Start from a photo, pasted text, typed lines, or one amount
 - Share items, or pay together as a couple
-- Works with any payment link, and fills in the amount on bunq.me
+- Fills in the amount on bunq.me and Revolut, and copies it for Tikkie or any other link
+- Add your IBAN for people who would rather make a bank transfer
 - Forgot something after paying? Add it and pay the difference
 - Photos are read on your own server and never stored
 - English and Dutch
@@ -37,7 +38,7 @@ Put a reverse proxy with https in front. Everything is kept in the `/data` volum
 | `OIDC_ISSUER`<br>`OIDC_CLIENT_ID`<br>`OIDC_CLIENT_SECRET` | | From your provider. The callback is `PUBLIC_URL/api/auth/callback/oidc` |
 | `OIDC_NAME` | | Shown on the sign-in button |
 | `DEFAULT_LANGUAGE` | `en` | `en` or `nl`. Everyone can switch |
-| `CURRENCY_SYMBOL` | `€` | |
+| `CURRENCY` | `EUR` | A code such as `USD` or `GBP` |
 | `PHOTOS` | `on` | `off` hides photo reading, which needs about 700 MB of memory while it works. The rest uses about 60 MB |
 | `TRUST_PROXY` | private networks | Addresses of your reverse proxy |
 | `AUTH_SECRET` | made for you | Signs the sessions |

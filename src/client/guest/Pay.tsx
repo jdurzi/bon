@@ -2,16 +2,17 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Clock, Copy, ExternalLink, Pencil, Plus, X } from 'lucide-react';
 import { useState } from 'react';
 import type { BonView } from '../../shared/api';
-import { isBunq, payLink } from '../../shared/pay-link';
+import { fillsIn, payLink, serviceOf } from '../../shared/pay-link';
 import { dueCents, hasPicks, members, slotCents, toppedUp, unclaimed } from '../../shared/split';
 import { api } from '../api';
 import { ItemList, PaidBefore } from '../BillLines';
 import { putBon } from '../cache';
 import { useCopy } from '../i18n';
-import { currency, formatCents, money } from '../money';
+import { currency, formatCents, money, pasteCents, symbol } from '../money';
 import { useFail, useToast } from '../toasts';
 import { Avatars, copyText, names, Paper, Rule, Stamp } from '../ui';
 import { TopUp } from './TopUp';
+import { TransferDetails } from './TransferDetails';
 
 export function Pay({ bon, token, group }: { bon: BonView; token: string; group: string }) {
   const { t, lang } = useCopy();
@@ -36,11 +37,15 @@ export function Pay({ bon, token, group }: { bon: BonView; token: string; group:
   };
   if (adding && g.state === 'paid')
     return <TopUp bon={bon} token={token} group={group} onClose={() => setAdding(false)} />;
-  const copy = () =>
-    copyText(formatCents(amount).replace(/[.,](?=\d{3})/g, '')).then(
+  const service = serviceOf(bon.payUrl);
+  const fills = fillsIn(bon.payUrl, currency);
+  const text = `${names(us, lang)} - ${bon.title}`;
+  const copy = () => {
+    copyText(pasteCents(amount, service?.comma)).then(
       () => toast(t.copied),
       () => {},
     );
+  };
   return (
     <Paper>
       <header className="head">
@@ -50,26 +55,37 @@ export function Pay({ bon, token, group }: { bon: BonView; token: string; group:
       <Rule />
       {g.state === 'pending' ? (
         <section className="due">
-          <p className="lead">{isBunq(bon.payUrl) ? t.filled : t.fill}</p>
+          <p className="lead">{fills || !bon.payUrl ? t.filled : t.fill}</p>
           <button
             type="button"
             className="amount"
             onClick={copy}
-            aria-label={`${t.copy}: ${money(amount)}`}
+            aria-label={`${t.copy} ${money(amount)}`}
           >
-            <span className="currency">{currency}</span>
+            <span className="currency">{symbol}</span>
             <span className="num">{formatCents(amount)}</span>
             <Copy size={20} aria-hidden />
           </button>
-          <a
-            className="primary wide"
-            href={payLink(bon.payUrl, amount, `${names(us, lang)} - ${bon.title}`)}
-            target="_blank"
-            rel="noreferrer noopener"
-          >
-            {t.toPay}
-            <ExternalLink size={18} />
-          </a>
+          {bon.payUrl && (
+            <a
+              className="primary wide"
+              href={payLink(bon.payUrl, amount, text, currency)}
+              target="_blank"
+              rel="noreferrer noopener"
+              onClick={fills ? undefined : copy}
+            >
+              {fills ? t.toPay : t.copyAndOpen(service?.name)}
+              <ExternalLink size={18} aria-hidden />
+            </a>
+          )}
+          {bon.transfer && (
+            <TransferDetails
+              transfer={bon.transfer}
+              cents={amount}
+              text={text}
+              folded={!!bon.payUrl}
+            />
+          )}
           <p className="status">
             <Clock size={16} aria-hidden />
             {t.waiting(bon.ownerName)}
