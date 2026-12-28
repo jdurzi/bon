@@ -15,37 +15,35 @@ It works for dinner or groceries, and also for something like concert tickets, w
   <img src="docs/owner.png" width="30%" alt="The owner sees who has paid" />
 </p>
 
-Bon uses good old OCR on your own server, instead of passing your data through some LLM, and it doesn't keep the photo. It misreads a line now and then, so check it before you share the link.
+Bon uses good old OCR (PP-OCR on ONNX Runtime) on your own server, instead of passing your data through some LLM. Photos are never written to disk. It misreads a line now and then, so check it before you share the link.
 
-- Takes photos, scans, PDFs and pasted text. You can also type the lines yourself.
-- Items can be shared, and couples can pay together.
-- bunq (euros only) and Revolut links open with the amount filled in. Tikkie doesn't allow that, so people copy it.
-- You can add your IBAN for bank transfers.
-- Someone who forgot something can add it later and pay the difference.
-- English and Dutch.
+- Input: photo, scan, PDF, pasted text, typed lines or a single amount
+- Shared items, and couples who pay together
+- Fills in the amount on bunq (euros only) and Revolut links. Tikkie doesn't support that, so guests copy it
+- Shows your IBAN for bank transfers, encrypted at rest
+- Late additions after someone has paid: they pay the difference
+- English and Dutch, any currency with two decimals
 
-Bon can't see your bank account. You mark people as paid yourself.
+Payments aren't verified. You mark people as paid yourself.
 
 ## Run it
 
 ```bash
 curl -O https://raw.githubusercontent.com/jdurzi/bon/main/compose.yaml
-```
-
-Put your address, name and password in `compose.yaml`, then start it:
-
-```bash
+# set PUBLIC_URL, OWNER_NAME and OWNER_PASSWORD
 docker compose up -d
 ```
 
-You need a reverse proxy with https in front of it. Your bills are in the `/data` volume, so back that up.
+Put it behind a reverse proxy that does TLS. All state is in `/data` (SQLite and the generated keys).
 
-You can also sign in with Authentik, Authelia, Keycloak, Pocket ID or another OpenID Connect provider. That and the other settings are in [docs/configuration.md](docs/configuration.md). For Kubernetes there is a [Helm chart](charts/bon).
+The image is distroless, runs as non-root and supports amd64 and arm64. It idles at about 60 MB of memory and peaks around 700 MB while reading a photo. `PHOTOS=off` disables that.
 
-## Contributing
+OIDC and the other environment variables are in [docs/configuration.md](docs/configuration.md). There is also a [Helm chart](charts/bon).
 
-Bug reports and small fixes are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md).
+## Development
+
+Node 24, TypeScript, Fastify, SQLite with Drizzle, and React. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-[MIT](LICENSE). The text recognition is [PP-OCR](https://github.com/PaddlePaddle/PaddleOCR) (Apache 2.0).
+[MIT](LICENSE). The bundled [PP-OCR](https://github.com/PaddlePaddle/PaddleOCR) models are Apache 2.0.

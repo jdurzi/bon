@@ -4,12 +4,15 @@ Small fixes are welcome as a pull request. Please open an issue first for anythi
 
 ```bash
 npm install
-npm run models   # only if you want to read photos
+npm run models   # OCR models, only needed for photos
 npm run dev      # http://localhost:5173
-npm run seed     # adds an example dinner, while dev is running
+npm run seed     # example dinner, needs dev running
+
+npm run check && npm test
+npm run build && npm run test:e2e
 ```
 
-Before you open a pull request, run `npm run check`, `npm test` and `npm run build && npm run test:e2e`. Don't use real receipts or bank accounts in tests.
+No real receipts or bank accounts in tests.
 
 ## Releases
 
