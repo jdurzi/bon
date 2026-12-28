@@ -5,7 +5,7 @@ Bon is configured with environment variables. Add `_FILE` to any variable to rea
 | Variable | Default | Description |
 | --- | --- | --- |
 | `PUBLIC_URL` | | **Required.** URL of your instance. Subpaths are not supported |
-| `AUTH` | `password` | `password`, `oidc` or `none` |
+| `AUTH` | `password` | `password` for a single user, `oidc` for multiple users, or `none` |
 | `OWNER_NAME` | | Your name, shown to guests. **Required** unless you use OIDC |
 | `OWNER_PASSWORD` | | **Required** for `password`. At least 8 characters |
 | `DEFAULT_LANGUAGE` | `en` | `en` or `nl`. Users can switch |
