@@ -1,5 +1,5 @@
 # Builds on the machine's own processor, also when the image is for another one.
-FROM --platform=$BUILDPLATFORM node:24-bookworm-slim@sha256:a5f4366e834695d5f363b920c104953a535d3a9864d1bdf74566a0ebe01daee5 AS build
+FROM --platform=$BUILDPLATFORM node:24-trixie-slim@sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6 AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 # Native code comes ready-made in the packages, so nothing has to compile or download more.
