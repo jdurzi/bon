@@ -15,8 +15,13 @@ async function makeBon(page: Page, fill: () => Promise<void>, people: string[], 
   }
   await button(page, 'Next').click();
   await linkField(page).fill(payUrl);
-  await button(page, 'Done').click();
-  await expect(button(page, 'Share')).toBeVisible();
+  await button(page, 'Share').click();
+  await expect(
+    button(page, 'My items')
+      .or(page.getByRole('link', { name: 'My items' }))
+      .or(page.getByText('Still to pay'))
+      .first(),
+  ).toBeVisible();
   const { token } = await (
     await page.request.get(`/api/bons${new URL(page.url()).pathname}`)
   ).json();
@@ -74,7 +79,7 @@ Total 47,00`;
 
   // The owner takes the rest, and everything is settled.
   await page.getByRole('link', { name: 'My items' }).click();
-  await button(page, /^Jordan/).click();
+  await expect(button(page, 'Jordan')).toHaveAttribute('aria-pressed', 'true');
   await button(page, 'Next').click();
   for (const item of [/^Steak \d: free$/, /^Tea \d: free$/]) await button(page, item).click();
   await button(page, 'Done').click();
@@ -118,8 +123,13 @@ test('my own payment link is filled in, and one Tikkie leaves it alone', async (
   await button(page, 'Next').click();
   await expect(linkField(page)).toHaveValue('https://bunq.me/myname');
   await linkField(page).fill('https://tikkie.me/pay/example');
-  await button(page, 'Done').click();
-  await expect(button(page, 'Share')).toBeVisible();
+  await button(page, 'Share').click();
+  await expect(
+    button(page, 'My items')
+      .or(page.getByRole('link', { name: 'My items' }))
+      .or(page.getByText('Still to pay'))
+      .first(),
+  ).toBeVisible();
   expect((await (await page.request.get('/api/me')).json()).payUrl).toBe('https://bunq.me/myname');
 });
 
@@ -166,6 +176,7 @@ test('an IBAN next to the link, with everything ready to copy', async ({ page })
   );
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto(link);
+  await button(page, 'Jordan').click(); // the owner's own phone, but now for Anna
   await button(page, 'Anna').click();
   await button(page, 'Next').click();
   await expect(page.getByRole('link', { name: 'Pay now' })).toHaveAttribute(
@@ -175,7 +186,7 @@ test('an IBAN next to the link, with everything ready to copy', async ({ page })
   await button(page, 'Or transfer it yourself').click();
   await button(page, /IBAN: NL91 ABNA 0417 1643 00/).click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('NL91ABNA0417164300');
-  await expect(button(page, /Description: Anna - Dinner/)).toBeVisible();
+  await expect(button(page, /Reference: Anna - Dinner/)).toBeVisible();
 });
 
 test('what someone else picks appears by itself, also after your own taps', async ({
@@ -200,4 +211,79 @@ test('what someone else picks appears by itself, also after your own taps', asyn
   const bram = await openAs(browser, link, 'Bram');
   await button(bram, /^Wine/).click();
   await expect(button(anna, /Wine.*Bram/)).toContainText('15.00', { timeout: 6000 });
+});
+
+test('nobody gets stuck: a wrong total, an empty choice, and something left over', async ({
+  page,
+  browser,
+}) => {
+  await page.goto('/new');
+  await button(page, 'Paste').click();
+  await page
+    .getByLabel('Paste the receipt text')
+    .fill('Bistro\n2 Soup 16,00\n1 Tea 3,00\nTotal 21,00');
+  await button(page, 'Read receipt').click();
+  await expect(page.getByText('2.00 missing')).toBeVisible();
+  await expect(button(page, 'Next')).toBeDisabled();
+  await button(page, 'Add the difference of 2.00').click();
+  await button(page, 'Next').click();
+  await page.getByLabel('Name', { exact: true }).fill('Anna');
+  await button(page, 'Next').click();
+  await linkField(page).fill('bunq.me/example');
+  await button(page, 'Share').click();
+  await expect(page.getByRole('link', { name: 'My items' })).toBeVisible();
+  const id = new URL(page.url()).pathname;
+  const { token } = await (await page.request.get(`/api/bons${id}`)).json();
+
+  const anna = await openAs(browser, `/b/${token}`, 'Anna');
+  await button(anna, 'Pay').click();
+  await expect(anna.getByRole('dialog')).toContainText('You haven’t picked anything yet');
+  await anna.getByRole('dialog').getByRole('button', { name: 'Pick' }).click();
+  await button(anna, 'Soup 1: free').click();
+  await button(anna, 'Pay').click();
+  await button(anna, 'Looks right').click();
+  // After a visit to the bank, the page does not ask to pay again.
+  const link = anna.getByRole('link', { name: 'Pay now' });
+  await link.evaluate((a) => a.addEventListener('click', (e) => e.preventDefault()));
+  await link.click();
+  await expect(anna.getByText('Paid? Jordan will tick it off.')).toBeVisible();
+
+  await page.reload();
+  await button(page, /^Anna/).click();
+  await button(page, 'Received').click();
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await button(page, /^Tea/).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Anna' }).click();
+  await button(page, 'Save').click();
+  // A new amount on the page that was still open: not paid yet.
+  await expect(anna.getByRole('link', { name: 'Pay now' })).toHaveAttribute(
+    'href',
+    /amount=3\.00/,
+    {
+      timeout: 8000,
+    },
+  );
+  // The title can still be corrected.
+  await button(page, 'Edit receipt').click();
+  await page.getByLabel('What was it for?').fill('Bistro on Friday');
+  await button(page, 'Save').click();
+  await expect(page.getByRole('heading', { name: 'Bistro on Friday' })).toBeVisible();
+});
+
+test('typing lines: the total follows, and a line stays open while you work in it', async ({
+  page,
+}) => {
+  await page.goto('/new');
+  await button(page, 'Type').click();
+  await page.getByLabel('What was it for?').fill('Lunch');
+  await page.getByRole('textbox', { name: 'Item' }).pressSequentially('Soup');
+  await page.getByLabel(/^Price/).pressSequentially('12.50');
+  await expect(page.getByLabel(/^Price/)).toHaveValue('12.50');
+  await expect(page.getByText('Adds up')).toBeVisible();
+  await button(page, 'Add line').click();
+  await page.getByRole('textbox', { name: 'Item' }).pressSequentially('Tea');
+  await page.getByLabel(/^Price/).pressSequentially('3');
+  await expect(button(page, /^Soup/)).toBeVisible();
+  await expect(page.getByLabel('Total')).toHaveAttribute('placeholder', '15.50');
+  await expect(button(page, 'Next')).toBeEnabled();
 });

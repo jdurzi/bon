@@ -1,4 +1,4 @@
-import { Link as LinkIcon, Share } from 'lucide-react';
+import { Check, Link as LinkIcon, Share } from 'lucide-react';
 import type { Me } from '../../shared/api';
 import { isLink, tidyLink } from '../../shared/pay-link';
 import { useCopy } from '../i18n';
@@ -34,7 +34,7 @@ export function LinkStep(props: StepProps & { me: Me; shared: boolean; onBack: (
             </button>
           </div>
         )}
-        {me.iban && <p className="note">{link ? t.ibanToo : t.ibanOnly}</p>}
+        {me.iban && !link && <p className="note">{t.ibanOnly}</p>}
         {!adds && (
           <p className="note warn">
             {t.errors.sum}{' '}
@@ -53,8 +53,8 @@ export function LinkStep(props: StepProps & { me: Me; shared: boolean; onBack: (
           disabled={!canPay || !adds || busy}
           onClick={() => onNext()}
         >
-          <Share size={20} aria-hidden />
-          {props.shared ? t.save : t.ready}
+          {props.shared ? <Check size={20} aria-hidden /> : <Share size={20} aria-hidden />}
+          {props.shared ? t.save : t.share}
         </button>
       </div>
     </>

@@ -14,7 +14,7 @@ import {
 import { db } from '../db';
 import { fail } from '../errors';
 import { claim, payerGroup } from '../schema';
-import { followOwner } from './groups';
+import { fixExtra, followOwner, hasOwner, startExtra } from './groups';
 import { byId, byToken, groupOf, guestView } from './read';
 
 export type ClaimChange = {
@@ -78,6 +78,40 @@ export const ownerClaim = (id: string, c: ClaimChange) =>
     () => {
       changeClaim(byId(id), c);
       followOwner(byId(id));
+      return byId(id);
+    },
+    { behavior: 'immediate' },
+  );
+
+/** The owner gives a free piece to people, also when they had already paid: then only this is left to pay. */
+export const assign = (
+  id: string,
+  { lineId, personIds }: { lineId: string; personIds: string[] },
+) =>
+  db.transaction(
+    () => {
+      const b = byId(id);
+      const l = b.lines.find((x) => x.id === lineId);
+      const who = b.people.filter((p) => personIds.includes(p.id));
+      if (!l || l.table || who.length !== new Set(personIds).size) throw fail('gone');
+      const slot = freeSlot(b, l);
+      if (slot === undefined) throw fail('picked');
+      // Someone who is about to pay is looking at an amount that has to stay as it is.
+      if (who.some((p) => personState(b, p) === 'pending')) throw fail('locked');
+      const paid = b.groups.filter(
+        (g) =>
+          g.state === 'paid' &&
+          who.some((p) => p.groupId === g.id && !p.owner) &&
+          !hasOwner(b, g.id),
+      );
+      for (const g of paid) startExtra(b, g);
+      for (const p of who)
+        db.insert(claim)
+          .values({ lineId, slot, personId: p.id, extra: paid.some((g) => g.id === p.groupId) })
+          .run();
+      const after = byId(id);
+      for (const g of paid) fixExtra(after, g);
+      followOwner(after);
       return byId(id);
     },
     { behavior: 'immediate' },

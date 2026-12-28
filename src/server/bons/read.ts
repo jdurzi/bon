@@ -1,5 +1,5 @@
 import { and, asc, desc, eq } from 'drizzle-orm';
-import type { BonSummary, BonView } from '../../shared/api';
+import type { BonSummary, BonView, KnownNames } from '../../shared/api';
 import { finished, personState } from '../../shared/split';
 import { db } from '../db';
 import { fail } from '../errors';
@@ -133,14 +133,17 @@ export function list(email: string): BonSummary[] {
     });
 }
 
-/** Names from earlier bons, most recent first. */
-export function knownNames(email: string): string[] {
+/** People from this owner's bills, latest first. */
+export function knownNames(email: string): KnownNames {
   const rows = db
-    .select({ name: person.name })
+    .select({ name: person.name, bon: receipt.id })
     .from(person)
     .innerJoin(receipt, eq(receipt.id, person.receiptId))
     .where(and(eq(person.owner, false), eq(receipt.ownerEmail, email)))
     .orderBy(desc(receipt.createdAt), asc(person.position))
     .all();
-  return [...new Set(rows.map((r) => r.name))].slice(0, 20);
+  return {
+    all: [...new Set(rows.map((r) => r.name))].slice(0, 20),
+    last: rows.filter((r) => r.bon === rows[0]?.bon).map((r) => r.name),
+  };
 }

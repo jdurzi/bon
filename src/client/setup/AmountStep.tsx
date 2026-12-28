@@ -35,7 +35,7 @@ export function AmountStep({ draft, checked, update, busy, onNext, footer }: Ste
             className="num"
             inputMode="decimal"
             aria-label={t.amount}
-            placeholder="0,00"
+            placeholder={formatCents(0)}
             value={draft.total}
             style={{ width: `${Math.max(4, draft.total.length)}ch` }}
             onFocus={(e) => e.target.select()}

@@ -15,15 +15,38 @@ export function LinesStep(props: StepProps & { photos: Photos; canRead: boolean 
   const { draft, checked, update, busy, onNext, footer, photos } = props;
   const { t } = useCopy();
   const [shown, setShown] = useState('');
+  /** The line being changed; the others stay folded. */
+  const [open, setOpen] = useState('');
   const { totalCents, missing, adds } = checked;
   const change = (id: string, to: Partial<DraftLine>) =>
     update({ lines: draft.lines.map((l) => (l.id === id ? { ...l, ...to } : l)) });
   /** Why the bill is not right yet. */
   const problem = () => {
+    if (adds && !draft.title.trim()) return t.title;
     if (checked.badQty) return t.qtyRange;
     if (totalCents === null) return checked.linesOk ? t.needTotal : '';
     if (missing > 0) return t.tooLittle(formatCents(missing));
     return missing < 0 ? t.tooMuch(formatCents(-missing)) : '';
+  };
+  const ready = adds && !!draft.title.trim();
+  const canSettle = checked.linesOk && totalCents !== null && missing !== 0;
+  /** A bit of service, a rounded tip: whatever is missing goes to everyone. */
+  const settle = () =>
+    update({
+      lines: [
+        ...draft.lines.filter((x) => !isBlank(x)),
+        {
+          ...newLine(),
+          name: missing > 0 ? t.other : t.discount,
+          price: formatCents(missing),
+          table: true,
+        },
+      ],
+    });
+  const add = () => {
+    const line = newLine();
+    update({ lines: [...draft.lines, line] });
+    setOpen(line.id);
   };
   return (
     <>
@@ -67,17 +90,15 @@ export function LinesStep(props: StepProps & { photos: Photos; canRead: boolean 
             <LineEditor
               key={line.id}
               line={line}
+              open={open === line.id}
+              onOpen={() => setOpen(open === line.id ? '' : line.id)}
               autoFocus={draft.lines.length > 1 && isBlank(line)}
               onChange={(to) => change(line.id, to)}
               onRemove={() => update({ lines: draft.lines.filter((l) => l.id !== line.id) })}
             />
           ))}
         </ul>
-        <button
-          type="button"
-          className="outline wide"
-          onClick={() => update({ lines: [...draft.lines, newLine()] })}
-        >
+        <button type="button" className="outline wide" onClick={add}>
           <Plus size={18} aria-hidden />
           {t.addLine}
         </button>
@@ -86,26 +107,34 @@ export function LinesStep(props: StepProps & { photos: Photos; canRead: boolean 
           <span>{t.total}</span>
           <input
             className="num total-field"
-            placeholder="0,00"
+            placeholder={draft.typed ? formatCents(checked.sum) : formatCents(0)}
             value={draft.total}
             onChange={(e) => update({ total: e.target.value })}
             onFocus={(e) => e.target.select()}
-            onBlur={() => totalCents !== null && update({ total: formatCents(totalCents) })}
+            onBlur={() =>
+              draft.total.trim() &&
+              totalCents !== null &&
+              update({ total: formatCents(totalCents) })
+            }
           />
         </label>
+        {canSettle && (
+          <button type="button" className="outline wide" onClick={settle}>
+            <Plus size={18} aria-hidden />
+            {t.addDifference(formatCents(missing))}
+          </button>
+        )}
         {footer}
       </Paper>
       <div className="bar">
-        <span className="balance num" data-ok={adds} role="status">
-          {adds && <Check size={18} aria-hidden />}
-          {adds ? t.adds : problem()}
+        <span className="balance num" data-ok={ready} role="status">
+          {ready && <Check size={18} aria-hidden />}
+          {ready ? t.adds : problem()}
         </span>
         <button
           type="button"
           className="primary"
-          disabled={
-            !draft.title.trim() || !checked.linesOk || totalCents === null || busy || photos.reading
-          }
+          disabled={!ready || busy || photos.reading}
           onClick={() => onNext()}
         >
           {t.next}

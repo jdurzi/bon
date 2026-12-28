@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import type { BonView } from '../../shared/api';
-import { hasPicks, members, owed } from '../../shared/split';
+import { type Group, hasPicks, members, owed } from '../../shared/split';
 import { db } from '../db';
-import { payerGroup, person } from '../schema';
+import { fail } from '../errors';
+import { claim, payerGroup, person } from '../schema';
 
 export function dropEmptyGroups(b: BonView) {
   const used = new Set(
@@ -50,4 +51,32 @@ export function followOwner(b: BonView) {
   );
   if (amountCents !== g.amountCents)
     db.update(payerGroup).set({ amountCents }).where(eq(payerGroup.id, g.id)).run();
+}
+
+export const hasOwner = (b: BonView, groupId: string) => members(b, groupId).some((p) => p.owner);
+
+/** Something is added after paying. What was added the time before is ordinary from now on. */
+export const startExtra = (b: BonView, g: Group) =>
+  db
+    .update(claim)
+    .set({ extra: false })
+    .where(
+      inArray(
+        claim.personId,
+        members(b, g.id).map((p) => p.id),
+      ),
+    )
+    .run();
+/** Only the difference is left to pay. Pass the bill as it is with the extra on it. */
+export function fixExtra(after: BonView, before: Group) {
+  const paidCents = before.amountCents ?? 0;
+  const amountCents = owed(
+    after,
+    members(after, before.id).map((p) => p.id),
+  );
+  if (amountCents <= paidCents) throw fail('nothing');
+  db.update(payerGroup)
+    .set({ state: 'pending', amountCents, paidCents })
+    .where(eq(payerGroup.id, before.id))
+    .run();
 }

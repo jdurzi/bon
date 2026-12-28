@@ -4,6 +4,7 @@ import type { BonInput, BonView, Me } from '../../shared/api';
 import type { Parsed } from '../../shared/parse-receipt';
 import { tidyLink } from '../../shared/pay-link';
 import { api } from '../api';
+import { useShare } from '../owner/useShare';
 import { go } from '../route';
 import { useFail } from '../toasts';
 import { AmountStep } from './AmountStep';
@@ -27,6 +28,7 @@ import { usePhotos } from './usePhotos';
 /** Making or changing a bon: what it was, who joined, and where to pay. */
 export function Setup({ me, bon }: { me: Me; bon?: BonView }) {
   const fail = useFail();
+  const share = useShare();
   const client = useQueryClient();
   const [id, setId] = useState(bon?.id);
   const [step, setStep] = useState(0);
@@ -47,12 +49,12 @@ export function Setup({ me, bon }: { me: Me; bon?: BonView }) {
   /** Shared or deleted: nothing left to keep on this device. */
   const done = useRef(false);
   const shared = !!bon?.open;
+  const started = !!draft.title.trim() || draft.lines.some((l) => !isBlank(l));
   useEffect(() => {
-    const started = draft.title.trim() || draft.lines.some((l) => !isBlank(l));
     if (shared || done.current) return;
     if (started) drafts.set(id, draft);
     else drafts.drop(id);
-  }, [shared, id, draft]);
+  }, [shared, id, draft, started]);
 
   const goTo = (n: number) => {
     setStep(n);
@@ -85,6 +87,7 @@ export function Setup({ me, bon }: { me: Me; bon?: BonView }) {
         done.current = true;
         drafts.drop(saved.id);
         go(`/${saved.id}`, true);
+        if (!shared) void share(saved);
       } else {
         goTo(step + 1);
       }
@@ -112,7 +115,7 @@ export function Setup({ me, bon }: { me: Me; bon?: BonView }) {
         photos={photos}
         canRead={me.photos}
         onRead={read}
-        onType={() => update({ lines: [newLine()] })}
+        onType={() => update({ lines: [newLine()], typed: true })}
         onAmount={() => update({ lines: [newLine()], simple: true })}
       />
     );
@@ -130,7 +133,7 @@ export function Setup({ me, bon }: { me: Me; bon?: BonView }) {
     update,
     busy,
     onNext: next,
-    footer: !shared && <DeleteDraft onDelete={remove} />,
+    footer: !shared && started && <DeleteDraft onDelete={remove} />,
   };
   if (step === 0)
     return draft.simple ? (

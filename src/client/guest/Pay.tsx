@@ -9,6 +9,7 @@ import { ItemList, PaidBefore } from '../BillLines';
 import { putBon } from '../cache';
 import { useCopy } from '../i18n';
 import { currency, formatCents, money, pasteCents, symbol } from '../money';
+import { storage } from '../storage';
 import { useFail, useToast } from '../toasts';
 import { Avatars, copyText, names, Paper, Rule, Stamp } from '../ui';
 import { TopUp } from './TopUp';
@@ -35,17 +36,26 @@ export function Pay({ bon, token, group }: { bon: BonView; token: string; group:
       fail(e);
     }
   };
-  if (adding && g.state === 'paid')
-    return <TopUp bon={bon} token={token} group={group} onClose={() => setAdding(false)} />;
   const service = serviceOf(bon.payUrl);
   const fills = fillsIn(bon.payUrl, currency);
   const text = `${names(us, lang)} - ${bon.title}`;
+  // Back from the bank: the same page should not look as if nothing happened. Something added later is a new amount.
+  const opened = `opened:${group}:${amount}`;
+  const [went, setWent] = useState('');
+  const beenThere = went === opened || storage.get(opened) !== null;
+  const goPay = () => {
+    if (!fills) copy();
+    storage.set(opened, '1');
+    setWent(opened);
+  };
   const copy = () => {
     copyText(pasteCents(amount, service?.comma)).then(
       () => toast(t.copied),
       () => {},
     );
   };
+  if (adding && g.state === 'paid')
+    return <TopUp bon={bon} token={token} group={group} onClose={() => setAdding(false)} />;
   return (
     <Paper>
       <header className="head">
@@ -55,7 +65,9 @@ export function Pay({ bon, token, group }: { bon: BonView; token: string; group:
       <Rule />
       {g.state === 'pending' ? (
         <section className="due">
-          <p className="lead">{fills || !bon.payUrl ? t.filled : t.fill}</p>
+          <p className="lead">
+            {beenThere ? t.afterPay(bon.ownerName) : fills || !bon.payUrl ? t.filled : t.fill}
+          </p>
           <button
             type="button"
             className="amount"
@@ -68,13 +80,13 @@ export function Pay({ bon, token, group }: { bon: BonView; token: string; group:
           </button>
           {bon.payUrl && (
             <a
-              className="primary wide"
+              className={beenThere ? 'outline wide link' : 'primary wide'}
               href={payLink(bon.payUrl, amount, text, currency)}
               target="_blank"
               rel="noreferrer noopener"
-              onClick={fills ? undefined : copy}
+              onClick={goPay}
             >
-              {fills ? t.toPay : t.copyAndOpen(service?.name)}
+              {beenThere ? t.openAgain : fills ? t.toPay : t.copyAndOpen(service?.name)}
               <ExternalLink size={18} aria-hidden />
             </a>
           )}
@@ -86,14 +98,16 @@ export function Pay({ bon, token, group }: { bon: BonView; token: string; group:
               folded={!!bon.payUrl}
             />
           )}
-          <p className="status">
-            <Clock size={16} aria-hidden />
-            {t.waiting(bon.ownerName)}
-          </p>
+          {!beenThere && (
+            <p className="status">
+              <Clock size={16} aria-hidden />
+              {t.waiting(bon.ownerName)}
+            </p>
+          )}
         </section>
       ) : (
         <section className="due">
-          <Stamp>{isOwner ? t.settled : t.paid}</Stamp>
+          <Stamp>{t.paid}</Stamp>
           <p className="num settled">{money(amount)}</p>
         </section>
       )}

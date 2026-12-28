@@ -1,4 +1,4 @@
-import { Check, Gift, RotateCcw, Undo2 } from 'lucide-react';
+import { Bell, Check, Gift, RotateCcw, Undo2 } from 'lucide-react';
 import { useState } from 'react';
 import type { BonView } from '../../shared/api';
 import { type GroupState, hasPicks, lineShare, treated } from '../../shared/split';
@@ -15,25 +15,33 @@ export function PersonSheet({
   onClose,
   onMove,
   onTreat,
+  onRemind,
 }: {
   bon: BonView;
   payer: Payer;
   onClose: () => void;
   onMove: (state: GroupState) => void;
   onTreat: OnTreat;
+  onRemind: (message: string) => void;
 }) {
   const { t, lang } = useCopy();
   const { people, state, cents, before } = payer;
   const ids = people.map((p) => p.id);
   const isOwner = people.some((p) => p.owner);
-  const canTreat =
-    !isOwner && state !== 'paid' && before === null && bon.people.some((p) => p.owner);
+  const canTreat = !isOwner && state === 'picking' && bon.people.some((p) => p.owner);
   const had = hadBy(bon, ids);
+  const who = names(people, lang);
+  const reminder =
+    state === 'pending' || !hasPicks(bon)
+      ? t.remindPay(who, money(cents), bon.title)
+      : t.remindPick(who, bon.title, people.length > 1);
+  const undoPick = isOwner ? t.pickAgain : t.reopen;
+  const back = before !== null ? t.dropExtra : hasPicks(bon) ? undoPick : t.notYet;
   const [treating, setTreating] = useState(
     () => canTreat && bon.lines.some((l) => treated(bon, l).some((p) => ids.includes(p.id))),
   );
   return (
-    <Sheet title={names(people, lang)} onClose={onClose}>
+    <Sheet title={who} onClose={onClose}>
       {canTreat && treating ? (
         <ul className="lines">
           <TreatList bon={bon} people={people} onTreat={onTreat} />
@@ -66,38 +74,35 @@ export function PersonSheet({
           </button>
         </>
       )}
-      {(state !== 'picking' || canTreat) && (
-        <div className="undo">
-          {canTreat && !treating && had.length > 0 && (
-            <button type="button" className="plain" onClick={() => setTreating(true)}>
-              <Gift size={18} aria-hidden />
-              {t.payFor(names(people, lang))}
-            </button>
-          )}
-          {state === 'paid' && !isOwner && (
-            <button type="button" className="plain" onClick={() => onMove('pending')}>
-              <Undo2 size={18} aria-hidden />
-              {t.notReceived}
-            </button>
-          )}
-          {state !== 'picking' && !(isOwner && !hasPicks(bon)) && (
-            <button type="button" className="plain" onClick={() => onMove('picking')}>
-              <RotateCcw size={18} aria-hidden />
-              {before !== null ? t.dropExtra : hasPicks(bon) ? t.reopen : t.notYet}
-            </button>
-          )}
-          {state === 'picking' && (
-            <button type="button" className="plain" onClick={onClose}>
-              {t.close}
-            </button>
-          )}
-        </div>
-      )}
-      {state === 'picking' && !canTreat && (
-        <button type="button" className="plain back" onClick={onClose}>
+      <div className="undo">
+        {state !== 'paid' && !isOwner && (
+          <button type="button" className="plain" onClick={() => onRemind(reminder)}>
+            <Bell size={18} aria-hidden />
+            {t.remind}
+          </button>
+        )}
+        {canTreat && !treating && had.length > 0 && (
+          <button type="button" className="plain" onClick={() => setTreating(true)}>
+            <Gift size={18} aria-hidden />
+            {t.payFor(who)}
+          </button>
+        )}
+        {state === 'paid' && !isOwner && (
+          <button type="button" className="plain" onClick={() => onMove('pending')}>
+            <Undo2 size={18} aria-hidden />
+            {t.notReceived}
+          </button>
+        )}
+        {state !== 'picking' && !(isOwner && !hasPicks(bon)) && (
+          <button type="button" className="plain" onClick={() => onMove('picking')}>
+            <RotateCcw size={18} aria-hidden />
+            {back}
+          </button>
+        )}
+        <button type="button" className="plain" onClick={onClose}>
           {t.close}
         </button>
-      )}
+      </div>
     </Sheet>
   );
 }

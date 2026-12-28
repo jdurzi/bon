@@ -43,7 +43,7 @@ export function SettingsSheet({ me, onClose }: { me: Me; onClose: () => void }) 
     <Sheet title={t.settings} onClose={onClose}>
       <form onSubmit={save}>
         <h3>{t.myLink}</h3>
-        <LinkField value={v} onChange={setV} hint={t.myLinkHint} />
+        <LinkField value={v} onChange={setV} />
         <h3>{t.transferTitle}</h3>
         <input
           className="field"

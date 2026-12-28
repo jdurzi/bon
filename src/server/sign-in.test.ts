@@ -26,21 +26,27 @@ beforeAll(async () => {
       .setExpirationTime('5m')
       .sign(privateKey);
   provider = createServer(async (req, res) => {
-    const answers: Record<string, () => unknown> = {
-      '/.well-known/openid-configuration': () => ({
-        issuer,
-        authorization_endpoint: `${issuer}/authorize`,
-        token_endpoint: `${issuer}/token`,
-        userinfo_endpoint: `${issuer}/me`,
-        jwks_uri: `${issuer}/keys`,
-        id_token_signing_alg_values_supported: ['RS256'],
+    const answers = new Map<string, () => unknown>(
+      Object.entries({
+        '/.well-known/openid-configuration': () => ({
+          issuer,
+          authorization_endpoint: `${issuer}/authorize`,
+          token_endpoint: `${issuer}/token`,
+          userinfo_endpoint: `${issuer}/me`,
+          jwks_uri: `${issuer}/keys`,
+          id_token_signing_alg_values_supported: ['RS256'],
+        }),
+        '/keys': () => ({ keys: [key] }),
+        '/token': async () => ({
+          access_token: 'a',
+          token_type: 'Bearer',
+          id_token: await token(),
+        }),
+        '/me': () => claims,
       }),
-      '/keys': () => ({ keys: [key] }),
-      '/token': async () => ({ access_token: 'a', token_type: 'Bearer', id_token: await token() }),
-      '/me': () => claims,
-    };
+    );
     res.setHeader('content-type', 'application/json');
-    res.end(JSON.stringify(await answers[req.url ?? '']?.()));
+    res.end(JSON.stringify(await answers.get(req.url ?? '')?.()));
   });
   await new Promise<void>((ready) => provider.listen(0, '127.0.0.1', ready));
   issuer = `http://127.0.0.1:${(provider.address() as AddressInfo).port}`;
@@ -227,6 +233,8 @@ it('keeps every owner route closed without a session', async () => {
     ['DELETE', '/api/bons/x'],
     ['PUT', '/api/bons/x/pay-url'],
     ['POST', '/api/bons/x/claim'],
+    ['POST', '/api/bons/x/assign'],
+    ['PUT', '/api/bons/x/title'],
     ['POST', '/api/bons/x/give'],
     ['POST', '/api/bons/x/treat'],
     ['POST', '/api/bons/x/groups/y/state'],

@@ -38,7 +38,7 @@ export function BonList() {
                     {!b.open
                       ? t.draft
                       : b.finished
-                        ? t.done
+                        ? t.paid
                         : `${b.paid}/${b.people} ${t.paid.toLowerCase()}`}
                   </small>
                 </span>

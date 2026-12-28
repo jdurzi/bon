@@ -6,7 +6,7 @@ import type { Person } from '../shared/split';
 import { ApiError } from './api';
 import { toggleLang, useCopy } from './i18n';
 import { currency, formatCents, money } from './money';
-import { ToastArea, useErrorText } from './toasts';
+import { ToastArea, useClearToast, useErrorText } from './toasts';
 
 // Marker inks. Each is dark enough for white initials.
 export const INKS = [
@@ -158,13 +158,15 @@ export function Stamp({ children }: { children: ReactNode }) {
 
 export function Sheet(props: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const clear = useClearToast();
   useEffect(() => {
+    clear(); // an older message would cover what is in the sheet
     const before = document.activeElement;
     ref.current?.showModal();
     return () => {
       if (before instanceof HTMLElement && before.isConnected) before.focus();
     };
-  }, []);
+  }, [clear]);
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: Escape already closes it, through onCancel
     <dialog
@@ -187,13 +189,14 @@ export function Sheet(props: { title: string; onClose: () => void; children: Rea
 }
 
 /** A page that could not be loaded, with a way to try again unless it is gone for good. */
-export function LoadError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+export function LoadError(props: { error: unknown; gone?: string; onRetry: () => void }) {
+  const { error, onRetry } = props;
   const { t } = useCopy();
   const text = useErrorText();
   const gone = error instanceof ApiError && error.code === 'gone';
   return (
     <Paper>
-      <p className="lead">{text(error)}</p>
+      <p className="lead">{(gone && props.gone) || text(error)}</p>
       {!gone && (
         <div className="after">
           <button type="button" className="plain" onClick={onRetry}>
@@ -222,7 +225,7 @@ export function DeleteSheet(props: { onClose: () => void; onDelete: () => Promis
         </button>
         <button type="button" className="primary danger grow" disabled={busy} onClick={remove}>
           <Trash2 size={18} aria-hidden />
-          {t.del}
+          {t.delYes}
         </button>
       </div>
     </Sheet>
@@ -234,7 +237,6 @@ export function LinkField(props: {
   value: string;
   onChange: (v: string) => void;
   autoFocus?: boolean;
-  hint?: string;
 }) {
   const { t } = useCopy();
   const note = useId();
@@ -244,7 +246,7 @@ export function LinkField(props: {
   const about = () => {
     if (name === 'Tikkie') return t.tikkieHint;
     if (!good) return t.linkHint;
-    return name === 'Revolut' ? t.revolutHint : t.linkBunq;
+    return t.linkBunq;
   };
   return (
     <>
@@ -266,7 +268,6 @@ export function LinkField(props: {
         {good && <Check size={16} strokeWidth={3} aria-hidden />}
         {about()}
       </p>
-      {props.hint && <p className="note">{props.hint}</p>}
     </>
   );
 }

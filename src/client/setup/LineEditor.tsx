@@ -1,4 +1,4 @@
-import { Minus, Plus, Trash2, UsersRound } from 'lucide-react';
+import { Check, Minus, Pencil, Plus, Trash2, UsersRound } from 'lucide-react';
 import { parseMoney } from '../../shared/money';
 import { useCopy } from '../i18n';
 import { formatCents } from '../money';
@@ -6,6 +6,8 @@ import { type DraftLine, isQty } from './draft';
 
 export function LineEditor(props: {
   line: DraftLine;
+  open: boolean;
+  onOpen: () => void;
   autoFocus: boolean;
   onChange: (change: Partial<DraftLine>) => void;
   onRemove: () => void;
@@ -14,8 +16,24 @@ export function LineEditor(props: {
   const { line, onChange } = props;
   const qty = Number(line.qty) || 1;
   const cents = parseMoney(line.price);
+  const complete = !!line.name.trim() && cents !== null && isQty(Number(line.qty));
+  if (!props.open && complete)
+    return (
+      <li>
+        <button type="button" className="line tap" aria-expanded={false} onClick={props.onOpen}>
+          <span className="what">
+            {qty > 1 && <span className="num">{qty}× </span>}
+            {line.name}
+            {line.table && <small>{t.table}</small>}
+          </span>
+          <span className="cost num">{formatCents(cents)}</span>
+          <Pencil size={16} className="faint" aria-hidden />
+        </button>
+      </li>
+    );
   return (
-    <li>
+    // Working in a line keeps it open, also once it happens to be complete halfway.
+    <li data-open onFocus={() => props.open || props.onOpen()}>
       <div className="edit-main">
         <textarea
           className="n"
@@ -30,7 +48,7 @@ export function LineEditor(props: {
         <input
           className="num p"
           aria-label={`${t.price} ${line.name}`}
-          placeholder="0,00"
+          placeholder={formatCents(0)}
           value={line.price}
           aria-invalid={!!line.price && cents === null}
           onFocus={(e) => e.target.select()}
@@ -83,6 +101,16 @@ export function LineEditor(props: {
         >
           <Trash2 size={18} aria-hidden />
         </button>
+        {complete && (
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label={`${t.ready} ${line.name}`}
+            onClick={props.onOpen}
+          >
+            <Check size={20} aria-hidden />
+          </button>
+        )}
       </div>
     </li>
   );
