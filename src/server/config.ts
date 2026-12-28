@@ -1,4 +1,4 @@
-// Every setting, read once. The README describes them.
+// Every setting, read once. docs/configuration.md describes them.
 
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
