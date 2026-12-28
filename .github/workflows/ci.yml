@@ -56,3 +56,12 @@ jobs:
           docker run -d --name bon --read-only --tmpfs /tmp --cap-drop ALL -p 3000:3000 \
             -e PUBLIC_URL=http://localhost:3000 -e OWNER_NAME=Test -e OWNER_PASSWORD=only-for-this-test bon
           curl -fsS --retry 10 --retry-all-errors --retry-delay 1 http://localhost:3000/health || { docker logs bon; exit 1; }
+      - name: Install the Helm chart on a small cluster
+        run: |
+          kind create cluster --wait 60s
+          docker tag bon bon:test && kind load docker-image bon:test
+          kubectl create secret generic bon --from-literal=OWNER_PASSWORD=only-for-this-test
+          helm lint --strict charts/bon --set env.PUBLIC_URL=http://bon.test
+          helm install bon charts/bon --set image.repository=docker.io/library/bon --set image.tag=test \
+            --set env.PUBLIC_URL=http://bon.test --set env.OWNER_NAME=Test --set existingSecret=bon \
+            --set ingress.enabled=true --wait --timeout 90s || { kubectl describe pods; kubectl logs deploy/bon; exit 1; }

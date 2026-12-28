@@ -64,6 +64,14 @@ jobs:
           provenance: mode=max
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+      - name: Publish the Helm chart
+        env:
+          VERSION: ${{ needs.version.outputs.next }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          helm registry login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$TOKEN"
+          helm package charts/bon --version "$VERSION" --app-version "$VERSION"
+          helm push "bon-$VERSION.tgz" "oci://ghcr.io/$GITHUB_REPOSITORY_OWNER/charts"
 
   # Last, so a tag always has a working image behind it.
   release:

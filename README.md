@@ -26,6 +26,13 @@ docker compose up -d
 
 Put a reverse proxy with https in front; on another machine, change `127.0.0.1` in the ports. Everything is kept in the `/data` volume. The image has no shell and does not run as root.
 
+On Kubernetes, with your settings in [`values.yaml`](charts/bon/values.yaml):
+
+```bash
+kubectl create secret generic bon --from-literal=OWNER_PASSWORD=change-this-password
+helm install bon oci://ghcr.io/jdurzi/charts/bon --values values.yaml --set existingSecret=bon
+```
+
 ## Settings
 
 | Variable | Default | |
