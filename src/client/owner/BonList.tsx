@@ -3,7 +3,7 @@ import { ChevronRight, Plus } from 'lucide-react';
 import type { BonSummary } from '../../shared/api';
 import { api } from '../api';
 import { useCopy } from '../i18n';
-import { formatCents } from '../money';
+import { formatCents, money, several } from '../money';
 import { go } from '../route';
 import { LoadError, Paper, Rule } from '../ui';
 
@@ -42,7 +42,9 @@ export function BonList() {
                         : `${b.paid}/${b.people} ${t.paid.toLowerCase()}`}
                   </small>
                 </span>
-                <span className="cost num">{formatCents(b.totalCents)}</span>
+                <span className="cost num">
+                  {several ? money(b.totalCents, b.currency) : formatCents(b.totalCents)}
+                </span>
                 <ChevronRight size={18} className="faint" aria-hidden />
               </button>
             </li>

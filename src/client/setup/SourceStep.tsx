@@ -1,4 +1,4 @@
-import { Camera, ClipboardPaste, Euro, FileImage, Keyboard } from 'lucide-react';
+import { Camera, ClipboardPaste, Coins, FileImage, Keyboard } from 'lucide-react';
 import { useState } from 'react';
 import { type Parsed, parseText } from '../../shared/parse-receipt';
 import { useCopy } from '../i18n';
@@ -53,7 +53,7 @@ export function SourceStep(props: {
             {t.type}
           </button>
           <button type="button" onClick={props.onAmount}>
-            <Euro {...icon} />
+            <Coins {...icon} />
             {t.amount}
           </button>
         </div>

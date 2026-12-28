@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, Settings as Gear, X } from 'lucide-react';
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import type { BonView, Me } from '../../shared/api';
 import { ApiError, api } from '../api';
 import { POLL } from '../cache';
@@ -11,8 +11,12 @@ import { storage } from '../storage';
 import { LangButton, LoadError } from '../ui';
 import { BonList } from './BonList';
 import { Manage } from './Manage';
-import { SettingsSheet } from './SettingsSheet';
 import { SignIn } from './SignIn';
+
+/** It knows every phone number format, which nobody needs until they open it. */
+const SettingsSheet = lazy(() =>
+  import('./SettingsSheet').then((m) => ({ default: m.SettingsSheet })),
+);
 
 export function OwnerPage({ path }: { path: string }) {
   const { t } = useCopy();
@@ -67,7 +71,9 @@ export function OwnerPage({ path }: { path: string }) {
           </button>
         )}
       </div>
-      {settings && <SettingsSheet me={me.data} onClose={() => setSettings(false)} />}
+      <Suspense>
+        {settings && <SettingsSheet me={me.data} onClose={() => setSettings(false)} />}
+      </Suspense>
       {!id ? (
         <BonList />
       ) : id === 'new' ? (

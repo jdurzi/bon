@@ -138,7 +138,7 @@ export function PeopleStep(props: StepProps & { me: Me; onBack: () => void }) {
         )}
         {each > 0 && others.length > 0 && (
           <p className="per-person">
-            <span className="num">{money(each)}</span> {t.perPerson}
+            <span className="num">{money(each, draft.currency)}</span> {t.perPerson}
           </p>
         )}
         {footer}

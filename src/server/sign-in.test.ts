@@ -1,5 +1,6 @@
 // Each way to sign in, in a fresh server with its own settings and database.
 
+import { createCipheriv } from 'node:crypto';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -242,16 +243,17 @@ it('explains a missing or wrong setting', async () => {
   expect(await problem({ ...password, DEFAULT_LANGUAGE: 'de' })).toContain('en, nl');
   expect(await problem({ ...password, CURRENCY: 'JPY' })).toContain('two decimals');
   expect(await problem({ ...password, CURRENCY: 'euro' })).toContain('two decimals');
+  expect(await problem({ ...password, CURRENCY: 'EUR, JPY' })).toContain('two decimals');
   expect(await problem({ ...password, NUMBER_FORMAT: 'comma, please' })).toContain('nl-NL');
   expect(existsSync(join(dir, 'bon.db'))).toBe(false);
 });
 
 const single = { AUTH: 'none', OWNER_NAME: 'Jordan' };
-const bank = {
-  iban: 'NL91ABNA0417164300',
-  accountName: 'J. Example',
-  payUrl: 'https://bunq.me/test',
-};
+const iban = { value: 'NL91ABNA0417164300', name: 'J. Example' };
+const payid = { value: '+61412345678', name: 'Jo Example' };
+const payUrl = 'https://bunq.me/test';
+const bank = { payUrl, accounts: { iban, payid } };
+const onlyIban = { payUrl, accounts: { iban } };
 
 it('keeps encrypted settings across single-owner restarts and sign-in changes', async () => {
   const first = await start(single);
@@ -265,8 +267,8 @@ it('keeps encrypted settings across single-owner restarts and sign-in changes', 
     account_name: '',
     bank_details: expect.stringMatching(/^v1:/),
   });
-  expect(JSON.stringify(saved)).not.toContain(bank.iban);
-  expect(JSON.stringify(saved)).not.toContain(bank.accountName);
+  for (const secret of [...Object.values(iban), ...Object.values(payid)])
+    expect(JSON.stringify(saved)).not.toContain(secret);
   expect(statSync(join(dir, 'bank.key')).mode & 0o777).toBe(0o600);
   const again = await start(single);
   expect((await again.me('')).json()).toMatchObject(bank);
@@ -286,9 +288,9 @@ it('upgrades plaintext in place, and rejects wrong keys or modified records with
   const { sqlite } = await import('./db');
   sqlite
     .prepare('INSERT INTO owner_setting(email,pay_url,iban,account_name) VALUES(?,?,?,?)')
-    .run(SINGLE_OWNER, bank.payUrl, bank.iban, bank.accountName);
+    .run(SINGLE_OWNER, payUrl, iban.value, iban.name);
   const upgraded = await start(settings);
-  expect((await upgraded.me('')).json()).toMatchObject(bank);
+  expect((await upgraded.me('')).json()).toMatchObject(onlyIban);
   expect(existsSync(join(dir, 'bank.key'))).toBe(false);
   const saved = sqlite.prepare('SELECT * FROM owner_setting').get() as { bank_details: string };
   expect(saved).toMatchObject({
@@ -300,14 +302,14 @@ it('upgrades plaintext in place, and rejects wrong keys or modified records with
     const file = join(dir, `bon.db${suffix}`);
     if (!existsSync(file)) continue;
     const bytes = readFileSync(file);
-    expect(bytes.includes(bank.iban)).toBe(false);
-    expect(bytes.includes(bank.accountName)).toBe(false);
+    expect(bytes.includes(iban.value)).toBe(false);
+    expect(bytes.includes(iban.name)).toBe(false);
   }
   await expect(start({ ...settings, BANK_KEY: 'cd'.repeat(32) })).rejects.toThrow(
     'Cannot authenticate',
   );
   await expect(start(single)).rejects.toThrow('Missing bank.key');
-  expect((await (await start(settings)).me('')).json()).toMatchObject(bank);
+  expect((await (await start(settings)).me('')).json()).toMatchObject(onlyIban);
   sqlite
     .prepare('UPDATE owner_setting SET bank_details=?')
     .run(`${saved.bank_details.slice(0, -8)}AAAAAAAA`);
@@ -325,4 +327,30 @@ it('accepts a separate secret file and binds the encrypted record to its owner',
   const { sqlite } = await import('./db');
   sqlite.prepare('UPDATE owner_setting SET email=?').run('another@example.com');
   await expect(start(settings)).rejects.toThrow('Cannot authenticate');
+});
+
+it('opens the single IBAN that 1.4 encrypted', async () => {
+  const settings = { ...single, BANK_KEY: 'ab'.repeat(32) };
+  await start(settings);
+  const { sqlite } = await import('./db');
+  const nonce = Buffer.alloc(12, 1);
+  const cipher = createCipheriv('aes-256-gcm', Buffer.from(settings.BANK_KEY, 'hex'), nonce);
+  cipher.setAAD(Buffer.from(`bon:bank:v1:${SINGLE_OWNER}`));
+  const body = cipher.update(JSON.stringify({ iban: iban.value, accountName: iban.name }));
+  const record = Buffer.concat([nonce, body, cipher.final(), cipher.getAuthTag()]);
+  sqlite
+    .prepare('INSERT INTO owner_setting(email,pay_url,bank_details) VALUES(?,?,?)')
+    .run(SINGLE_OWNER, payUrl, `v1:${record.toString('base64')}`);
+  expect((await (await start(settings)).me('')).json()).toMatchObject(onlyIban);
+});
+
+it('keeps older bills in the currency they were made in', async () => {
+  const first = await start(single);
+  await first.send('POST', '/api/bons', bill);
+  const { sqlite } = await import('./db');
+  sqlite.prepare("UPDATE receipt SET currency=''").run();
+  const currencies = async (bon: typeof first) =>
+    (await bon.send('GET', '/api/bons')).json().map((b: { currency: string }) => b.currency);
+  expect(await currencies(await start({ ...single, CURRENCY: 'usd, AUD' }))).toEqual(['USD']);
+  expect(await currencies(await start({ ...single, CURRENCY: 'AUD' }))).toEqual(['USD']);
 });

@@ -33,7 +33,7 @@ export function PersonSheet({
   const who = names(people, lang);
   const reminder =
     state === 'pending' || !hasPicks(bon)
-      ? t.remindPay(who, money(cents), bon.title)
+      ? t.remindPay(who, money(cents, bon.currency), bon.title)
       : t.remindPick(who, bon.title, people.length > 1);
   const undoPick = isOwner ? t.pickAgain : t.reopen;
   const back = before !== null ? t.dropExtra : hasPicks(bon) ? undoPick : t.notYet;
@@ -67,7 +67,7 @@ export function PersonSheet({
       </div>
       {state === 'pending' && (
         <>
-          <p className="note">{t.inBank(money(cents))}</p>
+          <p className="note">{t.inBank(money(cents, bon.currency))}</p>
           <button type="button" className="primary wide" onClick={() => onMove('paid')}>
             <Check size={20} strokeWidth={2.5} aria-hidden />
             {t.received}

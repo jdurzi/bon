@@ -5,7 +5,7 @@ import { fillsIn, serviceOf, tidyLink } from '../shared/pay-link';
 import type { Person } from '../shared/split';
 import { ApiError } from './api';
 import { toggleLang, useCopy } from './i18n';
-import { currency, formatCents, money } from './money';
+import { formatCents, money } from './money';
 import { ToastArea, useClearToast, useErrorText } from './toasts';
 
 // Marker inks. Each is dark enough for white initials.
@@ -56,7 +56,15 @@ export const Avatars = ({ people, small }: { people: Person[]; small?: boolean }
 );
 
 /** An amount that counts to its new value. */
-export function Amount({ cents, className = '' }: { cents: number; className?: string }) {
+export function Amount({
+  cents,
+  currency,
+  className = '',
+}: {
+  cents: number;
+  currency: string;
+  className?: string;
+}) {
   const ref = useRef<HTMLSpanElement>(null);
   const shown = useRef(cents);
   const still = useReducedMotion();
@@ -74,7 +82,7 @@ export function Amount({ cents, className = '' }: { cents: number; className?: s
       <span aria-hidden ref={ref}>
         {formatCents(shown.current)}
       </span>
-      <span className="sr">{money(cents)}</span>
+      <span className="sr">{money(cents, currency)}</span>
     </span>
   );
 }
@@ -235,17 +243,21 @@ export function DeleteSheet(props: { onClose: () => void; onDelete: () => Promis
 /** The payment link field, with what Bon does with that link under it. */
 export function LinkField(props: {
   value: string;
+  /** What it should work for: one of these is enough. */
+  currencies: string[];
   onChange: (v: string) => void;
   autoFocus?: boolean;
 }) {
   const { t } = useCopy();
   const note = useId();
   const link = tidyLink(props.value);
-  const good = fillsIn(link, currency);
-  const name = serviceOf(link)?.name;
+  const good = props.currencies.some((c) => fillsIn(link, c));
+  const { name, only } = serviceOf(link) ?? {};
+  const euro = props.currencies.includes('EUR');
   const about = () => {
+    if (only && !props.currencies.includes(only)) return t.linkOnly(only);
     if (name === 'Tikkie') return t.tikkieHint;
-    if (!good) return t.linkHint;
+    if (!good) return euro ? t.linkHint : t.linkHintAbroad;
     return t.linkBunq;
   };
   return (
@@ -259,7 +271,7 @@ export function LinkField(props: {
         spellCheck={false}
         aria-label={t.link}
         aria-describedby={note}
-        placeholder={t.linkExample}
+        placeholder={euro ? t.linkExample : t.linkExampleAbroad}
         value={props.value}
         onChange={(e) => props.onChange(e.target.value)}
         autoFocus={props.autoFocus}

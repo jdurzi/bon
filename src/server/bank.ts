@@ -2,11 +2,10 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { eq, isNotNull } from 'drizzle-orm';
+import type { Accounts } from '../shared/accounts';
 import { config } from './config';
 import { db, sqlite } from './db';
 import { ownerSetting } from './schema';
-
-type Bank = { iban: string; accountName: string };
 
 function loadKey() {
   let hex = config.bankKey;
@@ -33,17 +32,22 @@ const key = loadKey();
 const context = (email: string) => Buffer.from(`bon:bank:v1:${email}`);
 
 /** One authenticated record per owner. The payment link is stored separately. */
-export function encryptBank(email: string, { iban, accountName }: Bank) {
-  if (!iban && !accountName) return null;
+export function encryptBank(email: string, accounts: Accounts) {
+  if (!Object.values(accounts).some(Boolean)) return null;
   const nonce = randomBytes(12);
   const cipher = createCipheriv('aes-256-gcm', key, nonce);
   cipher.setAAD(context(email));
-  const body = cipher.update(JSON.stringify({ iban, accountName }), 'utf8');
+  const body = cipher.update(JSON.stringify(accounts), 'utf8');
   return `v1:${Buffer.concat([nonce, body, cipher.final(), cipher.getAuthTag()]).toString('base64')}`;
 }
 
-export function decryptBank(email: string, value: string | null): Bank {
-  if (value === null) return { iban: '', accountName: '' };
+type SingleIban = { iban: string; accountName: string };
+/** Until 1.4 there was only an IBAN, with its name next to it. */
+const fromSingleIban = ({ iban, accountName }: SingleIban): Accounts =>
+  iban ? { iban: { value: iban, name: accountName } } : {};
+
+export function decryptBank(email: string, value: string | null): Accounts {
+  if (value === null) return {};
   try {
     if (!value.startsWith('v1:')) throw new Error();
     const data = Buffer.from(value.slice(3), 'base64');
@@ -53,7 +57,8 @@ export function decryptBank(email: string, value: string | null): Bank {
     decipher.setAAD(context(email));
     decipher.setAuthTag(data.subarray(-16));
     const plain = Buffer.concat([decipher.update(data.subarray(12, -16)), decipher.final()]);
-    return JSON.parse(plain.toString('utf8'));
+    const stored: Accounts | SingleIban = JSON.parse(plain.toString('utf8'));
+    return 'accountName' in stored ? fromSingleIban(stored) : stored;
   } catch {
     throw new Error(
       'Cannot authenticate saved bank details. Check BANK_KEY or restore the original bank.key and database.',
@@ -73,7 +78,11 @@ export function migrateBankDetails() {
             throw new Error('Conflicting bank details after downgrade');
         } else if (row.iban || row.accountName) {
           db.update(ownerSetting)
-            .set({ bankDetails: encryptBank(row.email, row), iban: '', accountName: '' })
+            .set({
+              bankDetails: encryptBank(row.email, fromSingleIban(row)),
+              iban: '',
+              accountName: '',
+            })
             .where(eq(ownerSetting.email, row.email))
             .run();
           changed = true;

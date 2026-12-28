@@ -95,6 +95,7 @@ test('one amount: guests go straight to paying', async ({ page, browser }) => {
     async () => {
       await button(page, 'Amount').click();
       await page.getByLabel('What was it for?').fill('Cinema');
+      await expect(page.getByLabel('Currency')).toHaveCount(0); // there is nothing to choose
       await page.getByRole('textbox', { name: 'Amount' }).fill('45');
     },
     ['Anna', 'Bram'],
@@ -161,7 +162,12 @@ test('an IBAN next to the link, with everything ready to copy', async ({ page })
   await page.route('**/api/b/**', async (route) => {
     const response = await route.fetch();
     const body = await response.json();
-    const transfer = { iban: 'NL91ABNA0417164300', name: 'J. Example' };
+    const transfer = {
+      kind: 'iban',
+      name: 'J. Example',
+      shown: 'NL91 ABNA 0417 1643 00',
+      value: 'NL91ABNA0417164300',
+    };
     await route.fulfill({ response, json: { ...body, transfer } });
   });
   const link = await makeBon(
@@ -357,7 +363,7 @@ test('editing a transfer-only bill keeps the payment link empty', async ({ page 
       json: {
         ...(await response.json()),
         payUrl: 'https://bunq.me/default',
-        iban: 'NL91ABNA0417164300',
+        accounts: { iban: { value: 'NL91ABNA0417164300', name: 'J. Example' } },
       },
     });
   });
@@ -368,6 +374,7 @@ test('editing a transfer-only bill keeps the payment link empty', async ({ page 
         open: true,
         title: 'Dinner',
         totalCents: 1000,
+        currency: 'EUR',
         payUrl: '',
         people: [{ id: 'p', name: 'Anna', owner: false, color: 1, groupId: null }],
         lines: [{ id: 'l', name: 'Dinner', table: true, qty: 1, cents: 1000 }],

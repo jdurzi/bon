@@ -3,6 +3,8 @@ type Service = {
   host: RegExp;
   /** People there type a comma, whatever language they read Bon in. */
   comma?: boolean;
+  /** Only pays in this currency; without it, in any. */
+  only?: string;
   /** Makes a personal link open with everything filled in. */
   fill?: (link: string, cents: number, text: string, currency: string) => string;
 };
@@ -11,6 +13,7 @@ const services: Service[] = [
   {
     name: 'bunq',
     host: /^(www\.)?bunq\.me$/,
+    only: 'EUR',
     fill: (link, cents, text) =>
       `${link}?amount=${(cents / 100).toFixed(2)}&description=${encodeURIComponent(text)}`,
   },
@@ -21,9 +24,9 @@ const services: Service[] = [
     fill: (link, cents, text, currency) =>
       `${link}?currency=${currency}&amount=${cents}&note=${encodeURIComponent(text.slice(0, 64).toWellFormed())}`,
   },
-  { name: 'Tikkie', host: /^(www\.)?tikkie\.me$/, comma: true },
-  { name: 'Rabobank', host: /(^|\.)rabobank\.nl$/, comma: true },
-  { name: 'ING', host: /(^|\.)ing\.nl$/, comma: true },
+  { name: 'Tikkie', host: /^(www\.)?tikkie\.me$/, comma: true, only: 'EUR' },
+  { name: 'Rabobank', host: /(^|\.)rabobank\.nl$/, comma: true, only: 'EUR' },
+  { name: 'ING', host: /(^|\.)ing\.nl$/, comma: true, only: 'EUR' },
 ];
 
 const parse = (payUrl: string) => {
@@ -39,9 +42,13 @@ export function serviceOf(payUrl: string): Service | undefined {
 export const isPersonal = (payUrl: string) =>
   !!serviceOf(payUrl)?.fill && /^\/[^/]+\/?$/.test(parse(payUrl)?.pathname ?? '');
 
-/** Whether the amount is already there when the link opens. bunq only knows euros. */
+/** Whether this link can be used for a bill in this currency. Links Bon does not know may well be. */
+export const suits = (payUrl: string, currency: string) =>
+  (serviceOf(payUrl)?.only ?? currency) === currency;
+
+/** Whether the amount is already there when the link opens. */
 export const fillsIn = (payUrl: string, currency: string) =>
-  isPersonal(payUrl) && (currency === 'EUR' || serviceOf(payUrl)?.name !== 'bunq');
+  isPersonal(payUrl) && suits(payUrl, currency);
 
 /** What the payment is for, within what banks accept. */
 export const paymentText = (text: string) =>

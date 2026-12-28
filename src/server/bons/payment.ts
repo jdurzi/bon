@@ -1,5 +1,6 @@
 import { and, eq } from 'drizzle-orm';
-import type { Transfer } from '../../shared/api';
+import { formats } from '../../shared/account-formats';
+import { type Accounts, kindFor, type Transfer } from '../../shared/accounts';
 import { isPersonal } from '../../shared/pay-link';
 import { finished } from '../../shared/split';
 import { decryptBank, encryptBank } from '../bank';
@@ -8,32 +9,34 @@ import { fail } from '../errors';
 import { ownerSetting, receipt } from '../schema';
 import { byId } from './read';
 
-type Settings = { payUrl: string; iban: string; accountName: string };
+type Settings = { payUrl: string; accounts: Accounts };
 
 export function settings(email: string): Settings {
   const row = db.select().from(ownerSetting).where(eq(ownerSetting.email, email)).get();
-  return { payUrl: row?.payUrl ?? '', ...decryptBank(email, row?.bankDetails ?? null) };
+  return { payUrl: row?.payUrl ?? '', accounts: decryptBank(email, row?.bankDetails ?? null) };
 }
 /** What the owner chose in their settings; empty means they want none. */
 export function saveSettings(email: string, chosen: Settings) {
   const waiting = () =>
     db
-      .select({ id: receipt.id })
+      .select({ id: receipt.id, currency: receipt.currency })
       .from(receipt)
       .where(and(eq(receipt.ownerEmail, email), eq(receipt.open, true), eq(receipt.payUrl, '')))
       .all()
-      .some(({ id }) => !finished(byId(id)));
+      .some(({ id, currency }) => !chosen.accounts[kindFor(currency)] && !finished(byId(id)));
   // Without a link, people need the account to pay to.
-  if (!chosen.iban && waiting()) throw fail('iban');
-  const stored = { payUrl: chosen.payUrl, bankDetails: encryptBank(email, chosen) };
+  if (waiting()) throw fail('iban');
+  const stored = { payUrl: chosen.payUrl, bankDetails: encryptBank(email, chosen.accounts) };
   db.insert(ownerSetting)
     .values({ email, ...stored })
     .onConflictDoUpdate({ target: ownerSetting.email, set: stored })
     .run();
 }
-export function transferTo(email: string): Transfer | null {
-  const { iban, accountName } = settings(email);
-  return iban ? { iban, name: accountName } : null;
+/** The owner's account that suits a bill in this currency. */
+export function transferTo(email: string, currency: string): Transfer | null {
+  const kind = kindFor(currency);
+  const account = settings(email).accounts[kind];
+  return account ? { kind, name: account.name, ...formats[kind].present(account.value) } : null;
 }
 
 /** The first personal link is kept, as long as nothing was chosen; a Tikkie is for one bill. */

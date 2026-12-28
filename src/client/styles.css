@@ -1073,6 +1073,27 @@ main:focus {
   gap: 10px;
   padding: 12px 0 20px;
 }
+.currency-picker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.currency-picker svg {
+  color: var(--soft);
+}
+.currency-picker select {
+  position: absolute;
+  inset: 50% -8px auto;
+  height: 44px;
+  transform: translateY(-50%);
+  opacity: 0;
+}
+.currency-picker:has(:focus-visible) {
+  outline: 3px solid #1f63c4;
+  outline-offset: 4px;
+  border-radius: 6px;
+}
 .plain-amount input {
   font-size: 46px;
   font-weight: 500;

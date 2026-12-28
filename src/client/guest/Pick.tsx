@@ -208,7 +208,7 @@ export function Pick({
         </button>
         <div className="bar-sum">
           <span>{us.length > 1 ? t.yours : t.you}</span>
-          <Amount cents={total} />
+          <Amount cents={total} currency={bon.currency} />
         </div>
         <button
           type="button"
@@ -225,7 +225,7 @@ export function Pick({
           <ItemList bon={bon} ids={ids} />
           <div className="line sum big">
             <span>{t.total}</span>
-            <Amount cents={total} />
+            <Amount cents={total} currency={bon.currency} />
           </div>
           {!empty && stillPicking.length > 0 && (
             <p className="wait">

@@ -102,8 +102,7 @@ function signIn() {
   };
 }
 
-function currency(): string {
-  const code = (read('CURRENCY') ?? 'EUR').toUpperCase();
+function currency(code: string): string {
   const style = { style: 'currency', currency: code } as const;
   const known = Intl.supportedValuesOf('currency').includes(code);
   const decimals =
@@ -113,6 +112,10 @@ function currency(): string {
     throw new Error('CURRENCY must be a code with two decimals, such as EUR, USD or GBP');
   return code;
 }
+/** What bills can be in. The first is for new ones. */
+const currencies = () => [
+  ...new Set(list(read('CURRENCY') ?? 'EUR').map((code) => currency(code.toUpperCase()))),
+];
 
 /** Empty: every visitor sees numbers the way their own device writes them. */
 function numbers(): string {
@@ -150,7 +153,7 @@ export const config = {
       : undefined,
   signIn: signIn(),
   language: choice('DEFAULT_LANGUAGE', ['en', 'nl'], 'en'),
-  currency: currency(),
+  currencies: currencies(),
   numbers: numbers(),
   photos: choice('PHOTOS', ['on', 'off'], 'on') === 'on',
 };

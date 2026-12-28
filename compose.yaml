@@ -20,7 +20,7 @@ services:
       # OIDC_CLIENT_SECRET: from-your-provider
 
       # DEFAULT_LANGUAGE: nl
-      # CURRENCY: USD
+      # CURRENCY: EUR,AUD # one or more, the first is the default
       # NUMBER_FORMAT: nl-NL # 78,50 for everyone; normally it follows each visitor's device
       # PHOTOS: "off" # saves 700 MB of memory on a small server
 

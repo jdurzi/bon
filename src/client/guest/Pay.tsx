@@ -8,7 +8,7 @@ import { api } from '../api';
 import { ItemList, PaidBefore } from '../BillLines';
 import { putBon } from '../cache';
 import { useCopy } from '../i18n';
-import { currency, formatCents, money, pasteCents, symbol } from '../money';
+import { formatCents, money, pasteCents, symbolOf } from '../money';
 import { storage } from '../storage';
 import { useFail, useToast } from '../toasts';
 import { Avatars, copyText, names, Paper, Rule, Stamp } from '../ui';
@@ -37,6 +37,7 @@ export function Pay({ bon, token, group }: { bon: BonView; token: string; group:
     }
   };
   const service = serviceOf(bon.payUrl);
+  const { currency } = bon;
   const fills = fillsIn(bon.payUrl, currency);
   const text = `${names(us, lang)} - ${bon.title}`;
   // Back from the bank: the same page should not look as if nothing happened. Something added later is a new amount.
@@ -49,7 +50,7 @@ export function Pay({ bon, token, group }: { bon: BonView; token: string; group:
     setWent(opened);
   };
   const copy = () => {
-    copyText(pasteCents(amount, service?.comma)).then(
+    copyText(pasteCents(amount, service?.comma ?? bon.transfer?.comma)).then(
       () => toast(t.copied),
       () => {},
     );
@@ -72,9 +73,9 @@ export function Pay({ bon, token, group }: { bon: BonView; token: string; group:
             type="button"
             className="amount"
             onClick={copy}
-            aria-label={`${t.copy} ${money(amount)}`}
+            aria-label={`${t.copy} ${money(amount, currency)}`}
           >
-            <span className="currency">{symbol}</span>
+            <span className="currency">{symbolOf(currency)}</span>
             <span className="num">{formatCents(amount)}</span>
             <Copy size={20} aria-hidden />
           </button>
@@ -91,12 +92,7 @@ export function Pay({ bon, token, group }: { bon: BonView; token: string; group:
             </a>
           )}
           {bon.transfer && (
-            <TransferDetails
-              transfer={bon.transfer}
-              cents={amount}
-              text={text}
-              folded={!!bon.payUrl}
-            />
+            <TransferDetails transfer={bon.transfer} text={text} folded={!!bon.payUrl} />
           )}
           {!beenThere && (
             <p className="status">
@@ -108,7 +104,7 @@ export function Pay({ bon, token, group }: { bon: BonView; token: string; group:
       ) : (
         <section className="due">
           <Stamp>{t.paid}</Stamp>
-          <p className="num settled">{money(amount)}</p>
+          <p className="num settled">{money(amount, currency)}</p>
         </section>
       )}
       <Rule />

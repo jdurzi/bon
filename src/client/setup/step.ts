@@ -6,6 +6,7 @@ export type StepProps = {
   draft: Draft;
   checked: Checked;
   update: (change: Partial<Draft>) => void;
+  onCurrency: (currency: string) => void;
   busy: boolean;
   /** Goes on, with one last change if there is any. */
   onNext: (change?: Partial<Draft>) => void;

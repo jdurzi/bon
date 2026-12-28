@@ -26,6 +26,7 @@ beforeAll(async () => {
   Object.assign(process.env, {
     DATABASE_PATH: join(mkdtempSync(join(tmpdir(), 'bon-')), 'test.db'),
     OWNER_EMAILS: 'jordan@example.com,eva@example.com',
+    CURRENCY: 'EUR,AUD',
     PUBLIC_URL: ORIGIN,
     LOG_LEVEL: 'silent',
   });
@@ -503,7 +504,7 @@ describe('API', () => {
     const link = async () =>
       (await call<{ payUrl: string }>('GET', '/api/me', undefined, as)).body.payUrl;
     const set = (payUrl: string) =>
-      call<{ payUrl: string }>('PUT', '/api/me', { payUrl, iban: '', accountName: '' }, as);
+      call<{ payUrl: string }>('PUT', '/api/me', { payUrl, accounts: {} }, as);
     const jordans = (await call<{ payUrl: string }>('GET', '/api/me')).body.payUrl;
     expect((await set('https://bunq.me/eva-nieuw')).body.payUrl).toBe('https://bunq.me/eva-nieuw');
     for (const payUrl of ['https://tikkie.me/pay/y', 'https://bunq.me/iemandanders'])
@@ -713,30 +714,68 @@ describe('API', () => {
     expect(headers['x-ratelimit-limit']).toBe('900');
   });
 
-  it('shows an IBAN only once an amount is fixed, and can do without a link', async () => {
-    const as = 'eva@example.com';
-    const account = { payUrl: '', iban: 'nl91 abna 0417 1643 00', accountName: 'E. Jansen' };
-    const save = (s: object) => call('PUT', '/api/me', { ...account, ...s }, as);
-    expect((await call('POST', '/api/bons', input({ payUrl: '' }), as)).body.error).toBe('bad');
-    expect((await save({ iban: 'NL91 ABNA 0417 1643 01' })).status).toBe(400);
-    expect((await save({ accountName: ' ' })).status).toBe(400);
-    expect((await save({})).status).toBe(200);
+  it.each([
+    {
+      currency: 'EUR',
+      kind: 'iban',
+      typed: 'nl91 abna 0417 1643 00',
+      wrong: 'NL91 ABNA 0417 1643 01',
+      transfer: { shown: 'NL91 ABNA 0417 1643 00', value: 'NL91ABNA0417164300', comma: true },
+    },
+    {
+      currency: 'AUD',
+      kind: 'payid',
+      typed: '+61 412 345 678',
+      wrong: '0412 345 67',
+      transfer: { shown: '0412 345 678', value: '0412345678', comma: false },
+    },
+  ])(
+    'shows an account for $currency only once an amount is fixed, and can do without a link',
+    async ({ currency, kind, typed, wrong, transfer }) => {
+      const as = 'eva@example.com';
+      const name = 'E. Jansen';
+      const save = (account?: object) =>
+        call('PUT', '/api/me', { payUrl: '', accounts: { [kind]: account } }, as);
+      const share = (over = {}) =>
+        call('POST', '/api/bons', input({ payUrl: '', currency, ...over }), as);
+      expect((await share()).body.error).toBe('bad');
+      expect((await save({ value: wrong, name })).status).toBe(400);
+      expect((await save({ value: typed, name: ' ' })).status).toBe(400);
+      expect((await save({ value: typed, name })).status).toBe(200);
+      // It is of no use for a bill in the other currency.
+      expect((await share({ currency: currency === 'EUR' ? 'AUD' : 'EUR' })).body.error).toBe(
+        'bad',
+      );
 
-    bon = (await call('POST', '/api/bons', input({ payUrl: '' }), as)).body;
-    url = `/api/b/${bon.token}`;
+      bon = (await share()).body;
+      url = `/api/b/${bon.token}`;
+      const anna = await enter(1);
+      const seen = await call('GET', `${url}?group=${anna}`);
+      expect(seen.body).toMatchObject({ currency, transfer: null });
+      const shown = owed(bon, [bon.people[1]!.id]);
+      const paid = (await call('POST', `${url}/${anna}/pay`, { cents: shown })).body;
+      expect(paid.transfer).toEqual({ kind, name, ...transfer });
+      // The other owner's bills know nothing of it.
+      expect((await call('POST', '/api/bons', input({ currency }))).body.transfer).toBeNull();
+      // The open bill has no other way to be paid.
+      expect((await save()).body.error).toBe('iban');
+      await call('DELETE', `/api/bons/${bon.id}`, undefined, as);
+      expect((await save()).status).toBe(200);
+    },
+  );
+
+  it('makes bills in one of the currencies, and changes it only while nothing is fixed', async () => {
+    expect(bon.currency).toBe('EUR');
+    expect((await call('POST', '/api/bons', input({ currency: 'USD' }))).body.error).toBe('bad');
+    const { body } = await call('POST', '/api/bons', input({ currency: 'AUD' }));
+    const edit = (over: object) => call('PUT', `/api/bons/${body.id}`, { ...input(), ...over });
+    expect((await edit({})).body.currency).toBe('AUD');
+    expect((await edit({ currency: 'EUR' })).body.currency).toBe('EUR');
+    url = `/api/b/${body.token}`;
+    bon = (await call('GET', `/api/bons/${body.id}`)).body;
     const anna = await enter(1);
-    const seen = await call('GET', `${url}?group=${anna}`);
-    expect(JSON.stringify(seen.body)).not.toContain('NL91');
-    const shown = owed(bon, [bon.people[1]!.id]);
-    const paid = (await call('POST', `${url}/${anna}/pay`, { cents: shown })).body;
-    expect(paid.transfer).toEqual({ iban: 'NL91ABNA0417164300', name: 'E. Jansen' });
-    // The other owner's bills know nothing of it.
-    const mine = (await call('POST', '/api/bons', input())).body;
-    expect(mine.transfer).toBeNull();
-    // The open bill has no other way to be paid.
-    expect((await save({ iban: '', accountName: '' })).body.error).toBe('iban');
-    await call('DELETE', `/api/bons/${bon.id}`, undefined, as);
-    expect((await save({ iban: '', accountName: '' })).status).toBe(200);
+    await call('POST', `${url}/${anna}/pay`, { cents: owed(bon, [bon.people[1]!.id]) });
+    expect((await edit({ currency: 'AUD' })).body.error).toBe('locked');
   });
 
   it('refuses writes from another site', async () => {

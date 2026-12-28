@@ -101,6 +101,7 @@ export function TopUp({
         <div className="bar-sum">
           <span>{t.extra}</span>
           <Amount
+            currency={bon.currency}
             cents={owed(
               small,
               us.map((p) => p.id),

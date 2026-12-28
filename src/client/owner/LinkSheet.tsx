@@ -1,16 +1,18 @@
 import { useState } from 'react';
-import { isLink, tidyLink } from '../../shared/pay-link';
+import { isLink, suits, tidyLink } from '../../shared/pay-link';
 import { useCopy } from '../i18n';
 import { LinkField, Sheet } from '../ui';
 
 export function LinkSheet({
   value,
+  currency,
   optional,
   onClose,
   onSave,
 }: {
   value: string;
-  /** There is an IBAN, so it also works without a link. */
+  currency: string;
+  /** There is an account, so it also works without a link. */
   optional: boolean;
   onClose: () => void;
   onSave: (v: string) => void;
@@ -18,6 +20,7 @@ export function LinkSheet({
   const { t } = useCopy();
   const [v, setV] = useState(value);
   const link = tidyLink(v);
+  const works = isLink(link) && suits(link, currency);
   return (
     <Sheet title={t.link} onClose={onClose}>
       <form
@@ -26,16 +29,12 @@ export function LinkSheet({
           onSave(link);
         }}
       >
-        <LinkField value={v} onChange={setV} />
+        <LinkField value={v} currencies={[currency]} onChange={setV} />
         <div className="row">
           <button type="button" className="plain" onClick={onClose}>
             {t.cancel}
           </button>
-          <button
-            type="submit"
-            className="primary grow"
-            disabled={!isLink(link) && !(optional && !link)}
-          >
+          <button type="submit" className="primary grow" disabled={!works && !(optional && !link)}>
             {t.save}
           </button>
         </div>

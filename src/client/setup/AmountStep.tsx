@@ -1,13 +1,15 @@
 import { ArrowRight } from 'lucide-react';
 import { useRef } from 'react';
 import { useCopy } from '../i18n';
-import { formatCents, symbol } from '../money';
+import { formatCents, several, symbolOf } from '../money';
 import { Paper, Rule } from '../ui';
+import { CurrencyPicker } from './CurrencyPicker';
 import { Steps } from './Steps';
 import type { StepProps } from './step';
 
 /** One plain amount for everyone. */
-export function AmountStep({ draft, checked, update, busy, onNext, footer }: StepProps) {
+export function AmountStep(props: StepProps) {
+  const { draft, checked, update, busy, onNext, footer } = props;
   const { t } = useCopy();
   const amount = useRef<HTMLInputElement>(null);
   const { totalCents } = checked;
@@ -28,8 +30,14 @@ export function AmountStep({ draft, checked, update, busy, onNext, footer }: Ste
           />
         </header>
         <Rule />
-        <label className="plain-amount">
-          <span className="currency">{symbol}</span>
+        <div className="plain-amount">
+          <span className="currency">
+            {several ? (
+              <CurrencyPicker value={draft.currency} onChange={props.onCurrency} />
+            ) : (
+              symbolOf(draft.currency)
+            )}
+          </span>
           <input
             ref={amount}
             className="num"
@@ -42,7 +50,7 @@ export function AmountStep({ draft, checked, update, busy, onNext, footer }: Ste
             onChange={(e) => update({ total: e.target.value.replace(/[^\d.,]/g, '') })}
             onBlur={() => totalCents !== null && update({ total: formatCents(totalCents) })}
           />
-        </label>
+        </div>
         {footer}
       </Paper>
       <div className="bar">

@@ -234,6 +234,7 @@ export function Manage({ bon }: { bon: BonView }) {
       {linkOpen && (
         <LinkSheet
           value={bon.payUrl}
+          currency={bon.currency}
           optional={!!bon.transfer}
           onClose={() => setLinkOpen(false)}
           onSave={async (payUrl) => {

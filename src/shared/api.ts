@@ -1,15 +1,14 @@
 import { z } from 'zod';
-import { isIban, tidyIban } from './iban';
+import { formats } from './account-formats';
+import type { AccountKind, Accounts, Transfer } from './accounts';
 import type { Bill } from './split';
-
-/** For people who would rather make a transfer themselves. */
-export type Transfer = { iban: string; name: string };
 
 /** What a page needs. payUrl and transfer are only there for the owner and once someone's amount is fixed. */
 export type BonView = Bill & {
   id: string;
   title: string;
   totalCents: number;
+  currency: string;
   open: boolean;
   payUrl: string;
   transfer: Transfer | null;
@@ -20,6 +19,7 @@ export type BonSummary = {
   id: string;
   title: string;
   totalCents: number;
+  currency: string;
   open: boolean;
   createdAt: string;
   paid: number;
@@ -31,8 +31,7 @@ export type Me = {
   draftScope: string;
   name: string;
   payUrl: string;
-  iban: string;
-  accountName: string;
+  accounts: Accounts;
   photos: boolean;
   canSignOut: boolean;
 };
@@ -69,17 +68,26 @@ export const payUrlInput = z.union([
     .max(500)
     .refine((s) => URL.canParse(s) && new URL(s).protocol === 'https:'),
 ]);
-export const settingsInput = z
-  .object({
-    payUrl: payUrlInput,
-    iban: z.string().transform(tidyIban),
-    accountName: z.string().trim().max(70),
-  })
-  // Banks compare the name with the account, so one does not go without the other.
-  .refine((s) => (s.iban ? isIban(s.iban) && s.accountName : true));
+/** Banks compare or show the name, so an account does not go without one. */
+const accountInput = (kind: AccountKind) =>
+  z
+    .object({
+      value: z.string().max(255).transform(formats[kind].tidy).refine(formats[kind].isValid),
+      name: z.string().trim().min(1).max(140),
+    })
+    .optional();
+export const settingsInput = z.object({
+  payUrl: payUrlInput,
+  accounts: z.object({
+    iban: accountInput('iban'),
+    payid: accountInput('payid'),
+  } satisfies Record<AccountKind, unknown>),
+});
 export const bonInput = z.object({
   title: z.string().trim().min(1).max(60),
   totalCents: cents,
+  /** Without one, a new bill gets the first of the settings. */
+  currency: z.string().length(3).optional(),
   payUrl: payUrlInput,
   publish: z.boolean(),
   lines: z

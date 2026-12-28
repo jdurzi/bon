@@ -232,7 +232,7 @@ if (existsSync(web)) {
   const page = readFileSync(resolve(web, 'index.html'), 'utf8')
     .replace(
       '<html lang="en">',
-      `<html lang="${config.language}" data-currency="${config.currency}" data-numbers="${config.numbers}">`,
+      `<html lang="${config.language}" data-currencies="${config.currencies.join(' ')}" data-numbers="${config.numbers}">`,
     )
     .replace(texts.en, texts[config.language]);
   const sendPage = (_req: FastifyRequest, reply: FastifyReply) =>

@@ -56,6 +56,8 @@ export const receipt = sqliteTable('receipt', {
   token: text('token').notNull().unique(),
   title: text('title').notNull(),
   totalCents: integer('total_cents').notNull(),
+  /** Filled in at the start for bills from before there was a choice; see owners.ts. */
+  currency: text('currency').notNull().default(''),
   payUrl: text('pay_url').notNull(),
   open: integer('open', { mode: 'boolean' }).notNull().default(false),
   createdAt: text('created_at').notNull(),

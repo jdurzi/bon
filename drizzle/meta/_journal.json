@@ -43,6 +43,13 @@
       "when": 1798455334849,
       "tag": "0005_encrypted_bank_details",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1798465073468,
+      "tag": "0006_bill_currency",
+      "breakpoints": true
     }
   ]
 }

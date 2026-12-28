@@ -31,6 +31,36 @@ describe('parse receipt', () => {
     expect(short(parseText('Café\nKoffie verkeerd\n2 x 3,50  7,00\nTotaal 7,00'))).toEqual([
       [2, 'Koffie verkeerd', 700, false],
     ]));
+  it('reads an Australian cafe, pub and supermarket', () => {
+    const cafe = parseText(
+      'The Example Cafe\nABN 12 345 678 901\nTAX INVOICE\n2 x Flat White   $9.00\n1 x Smashed Avo  A$24.50\nSubtotal  $33.50\nCard surcharge 1.5%  $0.50\nTOTAL  $34.00\nGST included  $3.09\nEFTPOS  $34.00',
+    );
+    expect(cafe).toMatchObject({ title: 'The Example Cafe', totalCents: 3400 });
+    expect(short(cafe)).toEqual([
+      [2, 'Flat White', 900, false],
+      [1, 'Smashed Avo', 2450, false],
+      [1, 'Card surcharge 1.5%', 50, true],
+    ]);
+    const pub = parseText(
+      '2 Parma @ 28.00   56.00\nJug Lager   $24.00\nPublic holiday surcharge 15%  12.00\nIncl. GST  $8.36\nBalance Due  $92.00\nVisa Debit  $92.00',
+    );
+    expect(pub.totalCents).toBe(9200);
+    expect(short(pub)).toEqual([
+      [2, 'Parma', 5600, false],
+      [1, 'Jug Lager', 2400, false],
+      [1, 'Public holiday surcharge 15%', 1200, true],
+    ]);
+    const shop = parseText(
+      '^Bananas\n 0.842 kg NET @ $3.50/kg   2.95\nMilk 2L   3.10\n#Dishwash Tabs   18.00\nSpecial Discount  -4.00\n4 SUBTOTAL  $20.05\nTOTAL  $20.05',
+    );
+    expect(shop.totalCents).toBe(2005);
+    expect(short(shop)).toEqual([
+      [1, 'Bananas', 295, false],
+      [1, 'Milk 2L', 310, false],
+      [1, 'Dishwash Tabs', 1800, false],
+      [1, 'Special Discount', -400, true],
+    ]);
+  });
   it('uses prices per piece when only those add up', () =>
     expect(short(parseText('2 Bier 4,00\n1 Wijn 6,00\nTotaal 14,00'))).toEqual([
       [2, 'Bier', 800, false],

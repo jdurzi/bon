@@ -1,7 +1,8 @@
 import type { BonInput, BonView, Me } from '../../shared/api';
 import { parseMoney } from '../../shared/money';
 import type { Parsed } from '../../shared/parse-receipt';
-import { formatCents } from '../money';
+import { suits } from '../../shared/pay-link';
+import { currencies, formatCents } from '../money';
 import { storage } from '../storage';
 import { INKS } from '../ui';
 
@@ -11,6 +12,7 @@ type DraftPerson = BonInput['people'][number];
 export type Draft = {
   title: string;
   total: string;
+  currency: string;
   lines: DraftLine[];
   people: DraftPerson[];
   payUrl: string;
@@ -49,21 +51,31 @@ export const fromBon = (bon: BonView): Pick<Draft, 'lines' | 'people'> => ({
   people: bon.people.map(({ id, name, color, owner }) => ({ id, name, color, owner })),
 });
 
+/** Changes the currency, and with it a payment link that would not work any more. */
+export function inCurrency(draft: Draft, currency: string, me: Me): Draft {
+  const payUrl = [draft.payUrl, me.payUrl].find((link) => link && suits(link, currency)) ?? '';
+  return { ...draft, currency, payUrl };
+}
+
 export function startDraft(me: Me, bon?: BonView): Draft {
-  if (!bon)
-    return {
+  if (!bon) {
+    const draft: Draft = {
       title: '',
       total: '',
+      currency: '',
       lines: [],
       people: [{ id: crypto.randomUUID(), name: me.name, color: 0, owner: true }],
-      payUrl: me.payUrl,
+      payUrl: '',
       simple: false,
     };
+    return inCurrency(draft, currencies[0]!, me);
+  }
   const [first] = bon.lines;
   return {
     ...fromBon(bon),
     title: bon.title,
     total: formatCents(bon.totalCents),
+    currency: bon.currency,
     payUrl: bon.payUrl,
     simple: bon.lines.length === 1 && !!first?.table && first.name === bon.title,
   };

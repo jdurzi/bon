@@ -1,8 +1,9 @@
 import { ArrowRight, Camera, Check, Plus } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useCopy } from '../i18n';
-import { formatCents } from '../money';
+import { formatCents, several } from '../money';
 import { Paper, Rule, Sheet } from '../ui';
+import { CurrencyPicker } from './CurrencyPicker';
 import { type DraftLine, isBlank, newLine } from './draft';
 import { LineEditor } from './LineEditor';
 import { PhotoButton } from './PhotoButton';
@@ -14,6 +15,7 @@ import type { Photos } from './usePhotos';
 export function LinesStep(props: StepProps & { photos: Photos; canRead: boolean }) {
   const { draft, checked, update, busy, onNext, footer, photos } = props;
   const { t } = useCopy();
+  const total = useId();
   const [shown, setShown] = useState('');
   /** The line being changed; the others stay folded. */
   const [open, setOpen] = useState('');
@@ -101,9 +103,11 @@ export function LinesStep(props: StepProps & { photos: Photos; canRead: boolean 
           {t.addLine}
         </button>
         <Rule />
-        <label className="line sum big">
-          <span>{t.total}</span>
+        <div className="line sum big">
+          <label htmlFor={total}>{t.total}</label>
+          {several && <CurrencyPicker value={draft.currency} onChange={props.onCurrency} />}
           <input
+            id={total}
             className="num total-field"
             placeholder={draft.typed ? formatCents(checked.sum) : formatCents(0)}
             value={draft.total}
@@ -115,7 +119,7 @@ export function LinesStep(props: StepProps & { photos: Photos; canRead: boolean 
               update({ total: formatCents(totalCents) })
             }
           />
-        </label>
+        </div>
         {canSettle && (
           <button type="button" className="outline wide" onClick={settle}>
             <Plus size={18} aria-hidden />

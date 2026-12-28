@@ -1,4 +1,4 @@
-// Keeps the bills with their owner when the way to sign in changes.
+// Keeps the bills with their owner when the way to sign in changes, and in the currency they were made in.
 
 import { eq } from 'drizzle-orm';
 import { SINGLE_OWNER } from '../shared/single-owner';
@@ -27,7 +27,8 @@ function move(from: string, to: string) {
 export function settleOwners() {
   migrateBankDetails();
   db.transaction(() => {
-    const { signIn } = config;
+    const { signIn, currencies } = config;
+    db.update(receipt).set({ currency: currencies[0] }).where(eq(receipt.currency, '')).run();
     if (signIn.method === 'oidc') {
       const [first] = signIn.emails;
       if (first && first !== '*') move(SINGLE_OWNER, first);

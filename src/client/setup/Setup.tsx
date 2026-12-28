@@ -15,6 +15,7 @@ import {
   type Draft,
   draftsFor,
   fromBon,
+  inCurrency,
   isBlank,
   newLine,
   startDraft,
@@ -68,6 +69,7 @@ export function Setup({ me, bon }: { me: Me; bon?: BonView }) {
       const body: BonInput = {
         title: draft.title.trim(),
         totalCents: checked.totalCents ?? checked.sum,
+        currency: draft.currency,
         payUrl: tidyLink(draft.payUrl),
         publish,
         people: draft.people,
@@ -132,6 +134,7 @@ export function Setup({ me, bon }: { me: Me; bon?: BonView }) {
     draft,
     checked,
     update,
+    onCurrency: (currency: string) => setDraft((d) => inCurrency(d, currency, me)),
     busy,
     onNext: next,
     footer: !shared && started && <DeleteDraft onDelete={remove} />,
