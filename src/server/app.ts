@@ -101,37 +101,19 @@ app.get('/api/sign-in', (): SignInInfo => {
     return { method: 'oidc', provider: signIn.providerId, name: signIn.name };
   return { method: signIn.method };
 });
-/** Wrong passwords from everyone together, because an address can be made up on a home network. */
-const guesses = { count: 0, since: 0 };
-const MAX_GUESSES = 30;
-const GUESS_WINDOW = 10 * 60_000;
-
-app.route({
-  method: ['GET', 'POST'],
-  url: '/api/auth/*',
-  handler: async (req, reply) => {
-    const isPassword = !!(req.body as { password?: unknown } | null)?.password;
-    if (Date.now() - guesses.since > GUESS_WINDOW)
-      Object.assign(guesses, { count: 0, since: Date.now() });
-    if (isPassword && guesses.count >= MAX_GUESSES) return reply.code(429).send({ error: 'rate' });
-    const headers = fromNodeHeaders(req.headers);
-    headers.set('x-forwarded-for', req.ip); // its rate limit counts per address
-    const response = await auth.handler(
-      new Request(new URL(req.url, origin), {
-        method: req.method,
-        headers,
-        ...(req.method === 'GET' ? {} : { body: JSON.stringify(req.body ?? {}) }),
-      }),
-    );
-    if (isPassword && response.status === 401) guesses.count++;
-    reply.code(response.status);
-    response.headers.forEach((value, key) => {
-      if (key !== 'set-cookie') reply.header(key, value);
-    });
-    const cookies = response.headers.getSetCookie();
-    if (cookies.length) reply.header('set-cookie', cookies);
-    return reply.send(await response.text());
-  },
+/** Hands a request to better-auth. */
+async function authenticate(req: FastifyRequest, reply: FastifyReply) {
+  const headers = fromNodeHeaders(req.headers);
+  headers.set('x-forwarded-for', req.ip); // its own rate limit counts per address
+  const body = req.method === 'GET' ? undefined : JSON.stringify(req.body ?? {});
+  const url = new URL(req.url, origin);
+  return reply.send(await auth.handler(new Request(url, { method: req.method, headers, body })));
+}
+app.route({ method: ['GET', 'POST'], url: '/api/auth/*', handler: authenticate });
+// Passwords are counted for everyone together, because an address can be made up on a home network.
+app.post('/api/auth/sign-in/email', {
+  config: { rateLimit: { max: 30, timeWindow: '10 minutes', keyGenerator: () => 'everyone' } },
+  handler: authenticate,
 });
 
 type Params = { Params: { id: string; token: string; group: string } };
@@ -247,7 +229,7 @@ if (existsSync(web)) {
   const page = readFileSync(resolve(web, 'index.html'), 'utf8')
     .replace(
       '<html lang="en">',
-      `<html lang="${config.language}" data-currency="${config.currency}">`,
+      `<html lang="${config.language}" data-currency="${config.currency}" data-numbers="${config.numbers}">`,
     )
     .replace(texts.en, texts[config.language]);
   const sendPage = (_req: FastifyRequest, reply: FastifyReply) =>

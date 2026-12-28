@@ -79,7 +79,7 @@ export const pay = (token: string, groupId: string, cents: number) =>
     { behavior: 'immediate' },
   );
 
-export const claimsOf = (b: BonView, groupId: string) =>
+const claimsOf = (b: BonView, groupId: string) =>
   inArray(
     claim.personId,
     members(b, groupId).map((p) => p.id),
@@ -112,7 +112,7 @@ export const topUp = (token: string, groupId: string, picks: { lineId: string; s
   );
 
 /** Back to choosing. A top-up that has not come in is only taken off; what was paid before stays paid. */
-export function reopen(b: BonView, g: BonView['groups'][number]) {
+function reopen(b: BonView, g: BonView['groups'][number]) {
   if (g.state === 'pending' && toppedUp(b, g.id)) {
     db.delete(claim)
       .where(and(claimsOf(b, g.id), eq(claim.extra, true)))

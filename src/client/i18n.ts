@@ -346,7 +346,6 @@ const first = (): Lang => {
 let lang: Lang = first();
 document.documentElement.lang = lang;
 const listeners = new Set<() => void>();
-export const currentLang = () => lang;
 export function toggleLang() {
   lang = lang === 'nl' ? 'en' : 'nl';
   storage.set('lang', lang);

@@ -6,9 +6,9 @@ import { fail } from '../errors';
 import { claim, line, payerGroup, person, receipt } from '../schema';
 import { transferTo } from './payment';
 
-export type Row = typeof receipt.$inferSelect;
+type Row = typeof receipt.$inferSelect;
 
-export function load(r: Row): BonView {
+function load(r: Row): BonView {
   const lines = db
     .select()
     .from(line)

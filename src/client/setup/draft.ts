@@ -7,7 +7,7 @@ import { INKS } from '../ui';
 
 /** A receipt line as typed: quantity and price stay text until the bon is saved. */
 export type DraftLine = { id: string; name: string; qty: string; price: string; table: boolean };
-export type DraftPerson = BonInput['people'][number];
+type DraftPerson = BonInput['people'][number];
 export type Draft = {
   title: string;
   total: string;

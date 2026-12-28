@@ -1,8 +1,9 @@
 // Every setting, read once. The README describes them.
+
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { SINGLE_OWNER } from '../shared/api';
+import { SINGLE_OWNER } from '../shared/single-owner';
 
 const production = process.env.NODE_ENV === 'production';
 
@@ -93,6 +94,19 @@ function currency(): string {
   return code;
 }
 
+/** Empty: every visitor sees numbers the way their own device writes them. */
+function numbers(): string {
+  const locale = read('NUMBER_FORMAT') ?? 'auto';
+  if (locale === 'auto') return '';
+  try {
+    const [known] = Intl.NumberFormat.supportedLocalesOf(locale);
+    if (known) return known;
+  } catch {
+    // Not even the shape of a locale: the same message helps.
+  }
+  throw new Error('NUMBER_FORMAT must be auto or a region such as nl-NL, en-GB or de-CH');
+}
+
 const url = production
   ? required('PUBLIC_URL', 'the address people open')
   : (read('PUBLIC_URL') ?? 'http://localhost:5173');
@@ -113,5 +127,6 @@ export const config = {
   signIn: signIn(),
   language: choice('DEFAULT_LANGUAGE', ['en', 'nl'], 'en'),
   currency: currency(),
+  numbers: numbers(),
   photos: choice('PHOTOS', ['on', 'off'], 'on') === 'on',
 };

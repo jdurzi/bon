@@ -13,12 +13,13 @@
     "models": "node scripts/get-models.mjs",
     "build": "tsc --noEmit && vite build && node scripts/build-server.mjs",
     "start": "NODE_ENV=production node dist/server/main.js",
-    "check": "biome check .",
+    "check": "biome check . && knip",
     "fix": "biome check --write .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "seed": "node scripts/seed.mjs"
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.2.1",
@@ -46,6 +47,8 @@
     "drizzle-orm": "^0.45.4",
     "esbuild": "^0.28.2",
     "fastify": "^5.12.10",
+    "ibantools": "^4.5.6",
+    "knip": "^6.59.0",
     "lucide-react": "^1.96.0",
     "motion": "^15.0.3",
     "oauth2-mock-server": "^9.5.0",

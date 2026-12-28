@@ -35,8 +35,6 @@ export type Me = {
   photos: boolean;
   canSignOut: boolean;
 };
-/** Who the owner is when there is no provider: there is only one. */
-export const SINGLE_OWNER = 'owner@bon.local';
 /** People from earlier bills, and everyone who was on the latest one. */
 export type KnownNames = { all: string[]; last: string[] };
 export type SignInInfo =

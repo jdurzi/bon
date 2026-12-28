@@ -21,6 +21,7 @@ services:
 
       # DEFAULT_LANGUAGE: nl
       # CURRENCY: USD
+      # NUMBER_FORMAT: nl-NL # 78,50 for everyone; normally it follows each visitor's device
       # PHOTOS: "off" # saves 700 MB of memory on a small server
 
     # Extra safety: Bon needs no more than this.

@@ -1,18 +1,18 @@
-import { currentLang } from './i18n';
+import { formatMoney } from '../shared/money';
 
-const inStyle = (cents: number, locale: string) =>
-  (cents / 100).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const page = document.documentElement.dataset;
+/** How this visitor's own device writes numbers, unless the owner chose one way for everyone. */
+const locale = page.numbers || navigator.language;
 
-/** 123456 -> "1,234.56" in English and "1.234,56" in Dutch. */
-export const formatCents = (cents: number) =>
-  inStyle(cents, currentLang() === 'nl' ? 'nl-NL' : 'en-GB');
+export const formatCents = (cents: number) => formatMoney(cents, locale);
 
-/** To paste into a bank app: no thousands, and a comma where the app is Dutch. */
-export const pasteCents = (cents: number, comma = currentLang() === 'nl') =>
+const usesComma = formatMoney(0, locale).includes(',');
+/** To paste into a bank app: no thousands, and a comma where the app expects one. */
+export const pasteCents = (cents: number, comma = usesComma) =>
   comma ? (cents / 100).toFixed(2).replace('.', ',') : (cents / 100).toFixed(2);
 
 /** The code, such as EUR. */
-export const currency = document.documentElement.dataset.currency ?? 'EUR';
+export const currency = page.currency ?? 'EUR';
 export const symbol =
   new Intl.NumberFormat('en', { style: 'currency', currency, currencyDisplay: 'narrowSymbol' })
     .formatToParts(0)

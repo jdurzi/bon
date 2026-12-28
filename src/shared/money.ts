@@ -1,7 +1,7 @@
 /** Accepts "1234.56", "1.234,56", "-12,5", "€ 1 200" and returns cents, or null. */
 export function parseMoney(input: string): number | null {
   let s = input
-    .replace(/[\s\p{Sc}]/gu, '')
+    .replace(/[\s\p{Sc}\p{Cf}'’]/gu, '')
     .replace(/^\p{L}+|\p{L}+$/gu, '')
     .replace('−', '-');
   const negative = s.startsWith('-');
@@ -19,3 +19,11 @@ export function parseMoney(input: string): number | null {
   const cents = Math.round(Number(s) * 100);
   return negative && cents ? -cents : cents;
 }
+
+/** 123456 as people in this region write it: 1.234,56 or 1,234.56 or 1’234.56. */
+export const formatMoney = (cents: number, locale: string) =>
+  new Intl.NumberFormat(locale, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+    numberingSystem: 'latn',
+  }).format(cents / 100);
