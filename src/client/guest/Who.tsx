@@ -10,21 +10,23 @@ import { Avatar, ink, Paper, Rule } from '../ui';
 export function Who({
   bon,
   token,
+  owner,
   onDone,
 }: {
   bon: BonView;
   token: string;
+  /** The owner, on their own phone: chosen already, as they nearly always come for themselves. */
+  owner?: Person;
   onDone: (g: string) => void;
 }) {
   const { t } = useCopy();
   const fail = useFail();
-  const [on, setOn] = useState<string[]>([]);
+  const [chosen, setOn] = useState<string[] | null>(null);
+  const on = chosen ?? (owner ? [owner.id] : []);
   const [busy, setBusy] = useState(false);
   const toggle = (p: Person) => {
     const partners = p.groupId ? members(bon, p.groupId).map((x) => x.id) : [p.id];
-    setOn((now) =>
-      now.includes(p.id) ? now.filter((x) => x !== p.id) : [...new Set([...now, ...partners])],
-    );
+    setOn(on.includes(p.id) ? on.filter((x) => x !== p.id) : [...new Set([...on, ...partners])]);
   };
   const next = async () => {
     setBusy(true);
@@ -73,7 +75,7 @@ export function Who({
               )}
               <span className="what">
                 {p.name}
-                {personState(bon, p) !== 'picking' && <small>{t.picked}</small>}
+                {personState(bon, p) !== 'picking' && <small>{t.taken}</small>}
               </span>
             </button>
           ))}

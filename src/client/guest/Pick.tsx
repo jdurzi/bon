@@ -130,17 +130,19 @@ export function Pick({
   const taken = pieces.filter((l) => !isMine(l) && slotsOf(l).every((s) => slotLocked(bon, l, s)));
   const own = pieces.filter((l) => !taken.includes(l));
   const shared = left.filter((l) => l.table);
-  const othersPicking = bon.people.some(
-    (p) => !ids.includes(p.id) && personState(bon, p) === 'picking',
+  /** Nothing of their own, while there was something to pick: easily overlooked. */
+  const empty =
+    !bon.lines.some((l) => !l.table && isMine(l)) && !bon.claims.some((c) => c.treat && isOwner);
+  // Fixing your part also fixes what you share, so whoever is not done yet matters.
+  const stillPicking = bon.people.filter(
+    (x) => !ids.includes(x.id) && !x.owner && personState(bon, x) === 'picking',
   );
   return (
     <>
       <Paper>
         <header className="head">
           <h1>{bon.title}</h1>
-          <p>
-            {t.pick} {t.pickShared}
-          </p>
+          <p>{t.pick}</p>
         </header>
         <ul className="picks">
           <AnimatePresence initial={false}>
@@ -205,13 +207,7 @@ export function Pick({
           <Avatars people={us} />
         </button>
         <div className="bar-sum">
-          <span>
-            {!pieces.some(isMine) && !(isOwner && bon.claims.some((c) => c.treat))
-              ? t.wholeTable
-              : us.length > 1
-                ? t.yours
-                : t.you}
-          </span>
+          <span>{us.length > 1 ? t.yours : t.you}</span>
           <Amount cents={total} />
         </div>
         <button
@@ -225,21 +221,43 @@ export function Pick({
         </button>
       </div>
       {sure && (
-        <Sheet title={names(us, lang)} onClose={() => setSure(false)}>
+        <Sheet title={empty ? t.nothingPicked : names(us, lang)} onClose={() => setSure(false)}>
           <ItemList bon={bon} ids={ids} />
           <div className="line sum big">
             <span>{t.total}</span>
             <Amount cents={total} />
           </div>
-          {othersPicking && <p className="note">{t.stillSharing}</p>}
+          {!empty && stillPicking.length > 0 && (
+            <p className="wait">
+              {t.stillPicking(
+                stillPicking.length > 3
+                  ? t.nPeople(stillPicking.length)
+                  : names(stillPicking, lang),
+                stillPicking.length > 1,
+              )}
+            </p>
+          )}
           <div className="row">
-            <button type="button" className="plain" onClick={() => setSure(false)}>
-              {t.back}
-            </button>
-            <button type="button" className="primary grow" disabled={busy} onClick={pay}>
-              <Check size={20} />
-              {t.correct}
-            </button>
+            {empty ? (
+              <>
+                <button type="button" className="plain" disabled={busy} onClick={pay}>
+                  {t.correct}
+                </button>
+                <button type="button" className="primary grow" onClick={() => setSure(false)}>
+                  {t.pickFirst}
+                </button>
+              </>
+            ) : (
+              <>
+                <button type="button" className="plain" onClick={() => setSure(false)}>
+                  {t.back}
+                </button>
+                <button type="button" className="primary grow" disabled={busy} onClick={pay}>
+                  <Check size={20} aria-hidden />
+                  {t.correct}
+                </button>
+              </>
+            )}
           </div>
         </Sheet>
       )}

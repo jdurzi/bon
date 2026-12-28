@@ -373,6 +373,11 @@ describe('API', () => {
               state: ['picking', 'pending', 'paid'][rnd(3)],
             }),
           () => call('POST', `${own}/treat`, { ...pick, personIds: [person.id] }),
+          () =>
+            call('POST', `${own}/assign`, {
+              lineId: line.id,
+              personIds: [...new Set([person.id, other.id])],
+            }),
           () => call('POST', `${own}/give`, { lineId: line.id, personId: person.id }),
           () => call('POST', `${own}/claim`, { ...pick, personIds: [person.id] }),
         ];
@@ -474,7 +479,10 @@ describe('API', () => {
       (await call<{ title: string }[]>('GET', '/api/bons', undefined, as)).body.map((b) => b.title);
     expect(await titles(eva)).toEqual(['Van Eva']);
     expect(await titles('jordan@example.com')).not.toContain('Van Eva');
-    expect((await call<string[]>('GET', '/api/names', undefined, eva)).body).toEqual(['Oma']);
+    expect((await call('GET', '/api/names', undefined, eva)).body).toEqual({
+      all: ['Oma'],
+      last: ['Oma'],
+    });
     expect((await call('GET', `/api/b/${made.token}`)).body.ownerName).toBe('Eva');
     const link = async (as: string) =>
       (await call<{ payUrl: string }>('GET', '/api/me', undefined, as)).body.payUrl;
@@ -644,6 +652,49 @@ describe('API', () => {
     expect((await bonNow()).claims).toEqual([]);
     expect((await give(1)).body.claims).toMatchObject([{ slot: 0, treat: true }]);
     expect((await give(2)).body.error).toBe('picked');
+  });
+
+  it('gives what is left to someone who already paid, and asks only for that', async () => {
+    const [couple, cees] = [await enter(1, 2), await enter(3)];
+    const assign = (line: number, ...who: number[]) =>
+      call('POST', `/api/bons/${bon.id}/assign`, {
+        lineId: bon.lines[line]!.id,
+        personIds: who.map((i) => bon.people[i]!.id),
+      });
+    const groupOf = (b: BonView, id: string) => b.groups.find((g) => g.id === id)!;
+    await pay(couple);
+    // They are looking at this amount right now.
+    expect((await assign(BEER, 1)).body.error).toBe('locked');
+    await call('POST', `/api/bons/${bon.id}/groups/${couple}/state`, { state: 'paid' });
+    // One of the couple shares a beer with Cees, who is still picking.
+    const shared = (await assign(BEER, 1, 3)).body;
+    expect(groupOf(shared, couple)).toMatchObject({
+      state: 'pending',
+      paidCents: 2500,
+      amountCents: 2734,
+    });
+    expect(groupOf(shared, cees).state).toBe('picking');
+    expectComplete(shared);
+    // To the owner, also after their own part was settled.
+    const jordan = await enter(0);
+    await pay(jordan);
+    expect(groupOf((await assign(BEER, 0)).body, jordan)).toMatchObject({
+      state: 'paid',
+      amountCents: 1717,
+    });
+    await assign(BEER, 3);
+    expect((await assign(BEER, 3)).body.error).toBe('picked');
+    expectComplete(await bonNow());
+  });
+
+  it('can always change the title', async () => {
+    const anna = await enter(1);
+    await pay(anna);
+    const b = (await call('PUT', `/api/bons/${bon.id}/title`, { title: 'Kerst bij oma' })).body;
+    expect([b.title, b.groups.find((g) => g.id === anna)!.state]).toEqual([
+      'Kerst bij oma',
+      'pending',
+    ]);
   });
 
   it('checks every spelling of an API address', async () => {

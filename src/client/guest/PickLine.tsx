@@ -80,7 +80,8 @@ export function PickLine({
         type="button"
         className="item"
         aria-pressed={single ? mine : undefined}
-        disabled={locked}
+        // With one of them picked, only the circles add and remove: a second tap here would add another.
+        disabled={locked || (!single && mine)}
         onClick={() => {
           if (single) toggle(0);
           else if (nextFree !== undefined) onClaim(line, nextFree, ids, true, true);
@@ -139,7 +140,8 @@ export function PickLine({
         </div>
       )}
       {adjustable.map((s) => (
-        <div key={s} className="split">
+        <div key={s} className="split who-shares">
+          <p className="note">{t.whoShares}</p>
           {adjustable.length > 1 && <span className="num faint">{s + 1}</span>}
           {us.map((p) => {
             const on = slotPeople(bon, line, s).some((x) => x.id === p.id);

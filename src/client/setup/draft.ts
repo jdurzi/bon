@@ -16,6 +16,8 @@ export type Draft = {
   payUrl: string;
   /** One plain amount for everyone, without lines. */
   simple: boolean;
+  /** Typed by hand: until someone fills in a total, it is simply what the lines come to. */
+  typed?: boolean;
 };
 
 export const newLine = (): DraftLine => ({
@@ -112,7 +114,7 @@ export function check(draft: Draft) {
     table: l.table,
   }));
   const sum = lines.reduce((n, l) => n + (l.cents ?? 0), 0);
-  const totalCents = parseMoney(draft.total);
+  const totalCents = draft.typed && !draft.total.trim() ? sum : parseMoney(draft.total);
   const linesOk =
     lines.length > 0 && lines.every((l) => l.name && l.cents !== null && isQty(l.qty));
   /** Positive when the lines come to less than the total. */

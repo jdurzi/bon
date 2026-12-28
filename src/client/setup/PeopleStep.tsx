@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, Check, Plus, X } from 'lucide-react';
+import { ArrowRight, Check, Plus, UsersRound, X } from 'lucide-react';
 import { useState } from 'react';
-import type { Me } from '../../shared/api';
+import type { KnownNames, Me } from '../../shared/api';
 import { part } from '../../shared/split';
 import { api } from '../api';
 import { useCopy } from '../i18n';
@@ -16,7 +16,7 @@ export function PeopleStep(props: StepProps & { me: Me; onBack: () => void }) {
   const { draft, checked, update, busy, onNext, footer, me } = props;
   const { t } = useCopy();
   const toast = useToast();
-  const known = useQuery({ queryKey: ['names'], queryFn: () => api<string[]>('/api/names') });
+  const known = useQuery({ queryKey: ['names'], queryFn: () => api<KnownNames>('/api/names') });
   const [name, setName] = useState('');
   const { people } = draft;
   const owner = people.find((p) => p.owner);
@@ -49,7 +49,14 @@ export function PeopleStep(props: StepProps & { me: Me; onBack: () => void }) {
             ...others,
           ],
     });
-  const suggestions = (known.data ?? []).filter((n) => !isTaken(n));
+  const lastGroup = (known.data?.last ?? []).filter((n) => !isTaken(n));
+  const addLastGroup = () => {
+    const list = [...people];
+    for (const n of lastGroup)
+      list.push({ id: crypto.randomUUID(), name: n, color: freeColor(list), owner: false });
+    update({ people: list });
+  };
+  const suggestions = (known.data?.all ?? []).filter((n) => !isTaken(n));
   const each =
     draft.simple && checked.totalCents && people.length
       ? part(checked.totalCents, people.length, people.length - 1)
@@ -65,10 +72,7 @@ export function PeopleStep(props: StepProps & { me: Me; onBack: () => void }) {
         <ul className="lines">
           <li className="line person">
             <Avatar p={owner ?? { name: me.name, color: 11 }} />
-            <span className="what">
-              {me.name}
-              <small>{t.me}</small>
-            </span>
+            <span className="what">{me.name}</span>
             <button
               type="button"
               className="chip"
@@ -119,6 +123,12 @@ export function PeopleStep(props: StepProps & { me: Me; onBack: () => void }) {
         </form>
         {suggestions.length > 0 && (
           <div className="split">
+            {!others.length && lastGroup.length > 1 && (
+              <button type="button" className="chip" onClick={addLastGroup}>
+                <UsersRound size={16} aria-hidden />
+                {t.lastGroup}
+              </button>
+            )}
             {suggestions.map((n) => (
               <button type="button" key={n} className="chip" onClick={() => add(n)}>
                 {n}

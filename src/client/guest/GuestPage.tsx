@@ -51,7 +51,7 @@ export function GuestPage({ token }: { token: string }) {
   if (q.error && (gone || !q.data))
     return (
       <div className="table">
-        <LoadError error={q.error} onRetry={() => q.refetch()} />
+        <LoadError error={q.error} gone={t.goneGuest} onRetry={() => q.refetch()} />
       </div>
     );
   if (!q.data) return <div className="table" aria-busy />;
@@ -60,12 +60,12 @@ export function GuestPage({ token }: { token: string }) {
   return (
     <div className="table">
       <div className="top">
-        {mineToManage && (
+        {(mineToManage || mine) && (
           <button
             type="button"
             className="icon-btn on-table start"
-            aria-label={t.back}
-            onClick={() => go(`/${bon.id}`)}
+            aria-label={mineToManage ? t.back : t.changePeople}
+            onClick={() => (mineToManage ? go(`/${bon.id}`) : choose(''))}
           >
             <ChevronLeft size={22} />
           </button>
@@ -73,7 +73,13 @@ export function GuestPage({ token }: { token: string }) {
         <LangButton />
       </div>
       {!mine || (mine.state === 'picking' && !hasPicks(bon)) ? (
-        <Who key="who" bon={bon} token={token} onDone={choose} />
+        <Who
+          key="who"
+          bon={bon}
+          token={token}
+          owner={mineToManage ? bon.people.find((p) => p.owner) : undefined}
+          onDone={choose}
+        />
       ) : mine.state === 'picking' ? (
         <Pick
           key="pick"

@@ -100,6 +100,12 @@ export const save = (id: string | null, input: BonInput, owner: Owner) =>
     { behavior: 'immediate' },
   );
 
+/** Always possible: it changes nobody's amount. */
+export function rename(id: string, title: string) {
+  db.update(receipt).set({ title }).where(eq(receipt.id, id)).run();
+  return byId(id);
+}
+
 export function remove(id: string) {
   if (!db.delete(receipt).where(eq(receipt.id, id)).run().changes) throw fail('gone');
 }

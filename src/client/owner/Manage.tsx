@@ -9,7 +9,7 @@ import {
   UserPlus,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import type { BonView } from '../../shared/api';
 import {
   anyLocked,
@@ -22,16 +22,19 @@ import {
   unclaimedCents,
 } from '../../shared/split';
 import { api } from '../api';
+import { hadBy } from '../BillLines';
 import { putBon } from '../cache';
 import { useCopy } from '../i18n';
 import { formatCents } from '../money';
 import { go } from '../route';
 import { useFail, useToast } from '../toasts';
-import { Avatars, copyText, DeleteSheet, names, Paper, Rule, Section, Stamp } from '../ui';
+import { Avatars, DeleteSheet, names, Paper, Rule, Section, Stamp } from '../ui';
 import { AssignSheet } from './AssignSheet';
 import { LinkSheet } from './LinkSheet';
 import { PersonSheet } from './PersonSheet';
 import { type Payer, payers } from './payers';
+import { TitleSheet } from './TitleSheet';
+import { guestLink, useShare } from './useShare';
 
 export function Manage({ bon }: { bon: BonView }) {
   const { t, lang } = useCopy();
@@ -42,7 +45,8 @@ export function Manage({ bon }: { bon: BonView }) {
   const [chosen, setChosen] = useState<string | null>(null);
   const [linkOpen, setLinkOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const link = `${location.origin}/b/${bon.token}`;
+  const [renaming, setRenaming] = useState(false);
+  const stopAssigning = useCallback(() => setAssign(null), []);
   const post = async (path: string, body?: unknown, method = 'POST') => {
     try {
       const changed = await api<BonView>(`/api/bons/${bon.id}/${path}`, method, body);
@@ -54,20 +58,7 @@ export function Manage({ bon }: { bon: BonView }) {
       return false;
     }
   };
-  const share = async () => {
-    const text = (hasPicks(bon) ? t.shareText : t.shareAmount)(bon.title);
-    if (navigator.share) {
-      try {
-        return await navigator.share({ text, url: link });
-      } catch (e) {
-        if ((e as Error).name === 'AbortError') return;
-      }
-    }
-    copyText(link).then(
-      () => toast(t.linkCopied),
-      () => toast(link),
-    );
-  };
+  const share = useShare();
   const remove = async () => {
     try {
       await api(`/api/bons/${bon.id}`, 'DELETE');
@@ -87,11 +78,12 @@ export function Manage({ bon }: { bon: BonView }) {
     if (!(await post(`groups/${r.groupId}/state`, { state, cents: r.cents }))) return;
     setChosen(null);
     if (state === 'paid')
-      toast(`${names(r.people, lang)}: ${t.received.toLowerCase()}`, {
+      toast(`${names(r.people, lang)}: ${t.paid.toLowerCase()}`, {
         label: t.undo,
         run: () => void post(`groups/${r.groupId}/state`, { state: 'pending' }),
       });
   };
+  const ids = (r: Payer) => r.people.map((p) => p.id);
   const group = (state: GroupState, title: string) => {
     // Once everything is settled, someone who had nothing is not waiting for anything.
     const some = rows.filter((r) => r.state === state && !(done && state === 'picking'));
@@ -108,7 +100,12 @@ export function Manage({ bon }: { bon: BonView }) {
                     onClick={() => setChosen(r.people[0]!.id)}
                   >
                     <Avatars people={r.people} />
-                    <span className="what">{names(r.people, lang)}</span>
+                    <span className="what">
+                      {names(r.people, lang)}
+                      {state === 'picking' && hasPicks(bon) && !hadBy(bon, ids(r)).length && (
+                        <small>{t.nothingYet}</small>
+                      )}
+                    </span>
                     <span className="cost num">{formatCents(r.cents)}</span>
                     <ChevronRight size={18} className="faint" aria-hidden />
                   </button>
@@ -183,11 +180,7 @@ export function Manage({ bon }: { bon: BonView }) {
             <button
               type="button"
               className="line tap"
-              onClick={() =>
-                anyLocked(bon)
-                  ? toast(hasPicks(bon) ? t.editLocked : t.editPaid)
-                  : go(`/${bon.id}/edit`)
-              }
+              onClick={() => (anyLocked(bon) ? setRenaming(true) : go(`/${bon.id}/edit`))}
             >
               <Pencil size={18} aria-hidden />
               <span className="what">{t.edit}</span>
@@ -205,7 +198,7 @@ export function Manage({ bon }: { bon: BonView }) {
       {!done && (
         <div className="bar">
           {mine && hasPicks(bon) && (
-            <a className="plain" href={link}>
+            <a className="plain" href={guestLink(bon)}>
               <Hand size={18} />
               {t.myItems}
             </a>
@@ -213,7 +206,7 @@ export function Manage({ bon }: { bon: BonView }) {
           <button
             type="button"
             className={`primary grow${rows.some((r) => r.state === 'pending') ? ' calm' : ''}`}
-            onClick={share}
+            onClick={() => share(bon)}
           >
             <Share size={20} />
             {t.share}
@@ -227,25 +220,15 @@ export function Manage({ bon }: { bon: BonView }) {
           onClose={() => setChosen(null)}
           onMove={(state) => move(shown, state)}
           onTreat={(line, personIds, on) => post('treat', { lineId: line.id, personIds, on })}
+          onRemind={(message) => share(bon, message)}
         />
       )}
       {assign && (
         <AssignSheet
           bon={bon}
           line={assign}
-          onClose={() => setAssign(null)}
-          onSave={async (ids) => {
-            if (
-              await post('claim', {
-                lineId: assign.id,
-                slot: 0,
-                personIds: ids,
-                on: true,
-                free: true,
-              })
-            )
-              setAssign(null);
-          }}
+          onClose={stopAssigning}
+          onSave={(personIds) => post('assign', { lineId: assign.id, personIds })}
         />
       )}
       {linkOpen && (
@@ -257,6 +240,16 @@ export function Manage({ bon }: { bon: BonView }) {
             if (!(await post('pay-url', { payUrl }, 'PUT'))) return;
             setLinkOpen(false);
             void client.invalidateQueries({ queryKey: ['me'] });
+          }}
+        />
+      )}
+      {renaming && (
+        <TitleSheet
+          title={bon.title}
+          why={hasPicks(bon) ? t.editLocked : t.editPaid}
+          onClose={() => setRenaming(false)}
+          onSave={async (title) => {
+            if (await post('title', { title }, 'PUT')) setRenaming(false);
           }}
         />
       )}

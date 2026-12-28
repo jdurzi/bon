@@ -21,6 +21,7 @@ const MessageContext = createContext<{ message: Message | null; clear: () => voi
 });
 
 export const useToast = () => useContext(ShowContext);
+export const useClearToast = () => useContext(MessageContext).clear;
 export function useErrorText() {
   const { t } = useCopy();
   return useCallback(

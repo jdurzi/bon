@@ -16,7 +16,7 @@ import {
 import { db } from '../db';
 import { fail } from '../errors';
 import { claim, payerGroup, person } from '../schema';
-import { dropEmptyGroups } from './groups';
+import { dropEmptyGroups, fixExtra, startExtra } from './groups';
 import { byId, byToken, groupOf, guestView } from './read';
 
 /** Says "this is us". Choosing people who already pay together returns their existing group. */
@@ -94,7 +94,7 @@ export const topUp = (token: string, groupId: string, picks: { lineId: string; s
       const who = members(b, groupId);
       // The owner has nothing to send; they just change their choice.
       if (g.state !== 'paid' || who.some((p) => p.owner)) throw fail('locked');
-      db.update(claim).set({ extra: false }).where(claimsOf(b, groupId)).run();
+      startExtra(b, g);
       for (const { lineId, slot } of picks) {
         const l = b.lines.find((x) => x.id === lineId);
         if (!l || l.table || !slotsOf(l).includes(slot)) throw fail('gone');
@@ -105,16 +105,7 @@ export const topUp = (token: string, groupId: string, picks: { lineId: string; s
             .onConflictDoNothing()
             .run();
       }
-      const paidCents = g.amountCents ?? 0;
-      const amountCents = owed(
-        byToken(token),
-        who.map((p) => p.id),
-      );
-      if (amountCents <= paidCents) throw fail('nothing');
-      db.update(payerGroup)
-        .set({ state: 'pending', amountCents, paidCents })
-        .where(eq(payerGroup.id, groupId))
-        .run();
+      fixExtra(byToken(token), g);
       return guestView(byToken(token), groupId);
     },
     { behavior: 'immediate' },

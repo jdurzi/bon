@@ -7,6 +7,7 @@ import { fromNodeHeaders } from 'better-auth/node';
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
+  assignInput,
   bonInput,
   claimInput,
   giveInput,
@@ -17,6 +18,7 @@ import {
   type SignInInfo,
   settingsInput,
   stateInput,
+  titleInput,
   topUpInput,
   treatInput,
 } from '../shared/api';
@@ -200,6 +202,12 @@ await app.register(async (scope) => {
   );
   scope.post<Params>('/api/bons/:id/claim', async (req) =>
     bons.ownerClaim(req.params.id, claimInput.parse(req.body)),
+  );
+  scope.put<Params>('/api/bons/:id/title', async (req) =>
+    bons.rename(req.params.id, titleInput.parse(req.body).title),
+  );
+  scope.post<Params>('/api/bons/:id/assign', async (req) =>
+    bons.assign(req.params.id, assignInput.parse(req.body)),
   );
   scope.post<Params>('/api/bons/:id/give', async (req) =>
     bons.give(req.params.id, giveInput.parse(req.body)),

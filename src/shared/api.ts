@@ -37,6 +37,8 @@ export type Me = {
 };
 /** Who the owner is when there is no provider: there is only one. */
 export const SINGLE_OWNER = 'owner@bon.local';
+/** People from earlier bills, and everyone who was on the latest one. */
+export type KnownNames = { all: string[]; last: string[] };
 export type SignInInfo =
   { method: 'oidc'; provider: string; name?: string } | { method: 'password' } | { method: 'none' };
 
@@ -113,6 +115,8 @@ export const claimInput = z.object({
   on: z.boolean(),
   free: z.boolean().optional(),
 });
+export const assignInput = z.object({ lineId: id, personIds: z.array(id).min(1).max(30) });
+export const titleInput = z.object({ title: z.string().trim().min(1).max(60) });
 export const giveInput = z.object({ lineId: id, personId: id });
 /** cents: the amount on screen. When it is no longer right, nothing is fixed. */
 export const payInput = z.object({ cents });
