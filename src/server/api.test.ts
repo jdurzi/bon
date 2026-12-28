@@ -75,12 +75,11 @@ beforeEach(async () => {
   bon = (await call('POST', '/api/bons', input())).body;
   url = `/api/b/${bon.token}`;
 });
-const enter = async (...who: number[]) =>
-  (
-    await call<{ groupId: string }>('POST', `${url}/join`, {
-      personIds: who.map((i) => bon.people[i]!.id),
-    })
-  ).body.groupId;
+const enter = async (...who: number[]) => {
+  const path = who.length > 1 && who.includes(0) ? `/api/bons/${bon.id}/join` : `${url}/join`;
+  const personIds = who.map((i) => bon.people[i]!.id);
+  return (await call<{ groupId: string }>('POST', path, { personIds })).body.groupId;
+};
 const tap = (group: string, l: number, who: number[], slot = 0, on = true) =>
   call('POST', `${url}/${group}/claim`, {
     lineId: bon.lines[l]!.id,
@@ -363,7 +362,7 @@ describe('API', () => {
         const [guest, own] = [`${url}/${group}`, `/api/bons/${bon.id}`];
         const pick = { lineId: line.id, slot, on: rnd(4) > 0, free: rnd(2) > 0 };
         const actions = [
-          () => call('POST', `${url}/join`, { personIds: [...new Set([person.id, other.id])] }),
+          () => call('POST', `${own}/join`, { personIds: [...new Set([person.id, other.id])] }),
           () => call('POST', `${guest}/claim`, { ...pick, personIds: us }),
           () => call('POST', `${guest}/claim`, { ...pick, personIds: us }),
           () => pay(group),
@@ -602,7 +601,7 @@ describe('API', () => {
     const together = await enter(jordan, anna);
     await pay(together);
     const joining = (...who: number[]) =>
-      call('POST', `${url}/join`, { personIds: who.map((i) => bon.people[i]!.id) });
+      call('POST', `/api/bons/${bon.id}/join`, { personIds: who.map((i) => bon.people[i]!.id) });
     expect((await joining(jordan, bram)).body.error).toBe('taken');
     expect((await joining(anna, cees)).body.error).toBe('taken');
     expectComplete(await bonNow());
@@ -615,10 +614,11 @@ describe('API', () => {
 
   it('lets only the owner add someone to their own part, which nobody checks', async () => {
     const who = { personIds: [bon.people[0]!.id, bon.people[1]!.id] };
-    const guest = await call('POST', `${url}/join`, who, 'stranger@example.com');
-    expect(guest.body.error).toBe('owner');
-    expect((await call('POST', `${url}/join`, who, 'eva@example.com')).body.error).toBe('owner');
-    expect((await call('POST', `${url}/join`, who)).status).toBe(200);
+    expect((await call('POST', `${url}/join`, who)).body.error).toBe('owner');
+    const own = `/api/bons/${bon.id}/join`;
+    expect((await call('POST', own, who, 'stranger@example.com')).body.error).toBe('auth');
+    expect((await call('POST', own, who, 'eva@example.com')).body.error).toBe('gone');
+    expect((await call('POST', own, who)).status).toBe(200);
   });
 
   it('finishes when someone had nothing', async () => {
@@ -682,7 +682,10 @@ describe('API', () => {
     // The other owner's bills know nothing of it.
     const mine = (await call('POST', '/api/bons', input())).body;
     expect(mine.transfer).toBeNull();
-    await save({ iban: '', accountName: '' });
+    // The open bill has no other way to be paid.
+    expect((await save({ iban: '', accountName: '' })).body.error).toBe('iban');
+    await call('DELETE', `/api/bons/${bon.id}`, undefined, as);
+    expect((await save({ iban: '', accountName: '' })).status).toBe(200);
   });
 
   it('refuses writes from another site', async () => {

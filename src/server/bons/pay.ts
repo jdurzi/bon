@@ -17,13 +17,12 @@ import { db } from '../db';
 import { fail } from '../errors';
 import { claim, payerGroup, person } from '../schema';
 import { dropEmptyGroups } from './groups';
-import { byId, byToken, groupOf, guestView, isMine } from './read';
+import { byId, byToken, groupOf, guestView } from './read';
 
 /** Says "this is us". Choosing people who already pay together returns their existing group. */
-export const join = (token: string, personIds: string[], ownerEmail?: string) =>
+export const join = (b: BonView, personIds: string[], asOwner = false) =>
   db.transaction(
     () => {
-      const b = byToken(token);
       const chosen = b.people.filter((p) => personIds.includes(p.id));
       if (!chosen.length || chosen.length !== new Set(personIds).size) throw fail('gone');
       const first = chosen[0]!.groupId;
@@ -31,13 +30,7 @@ export const join = (token: string, personIds: string[], ownerEmail?: string) =>
         const fixed = b.groups.find((g) => g.id === first)!.state !== 'picking';
         if (fixed || members(b, first).length === chosen.length) return { groupId: first };
       }
-      // The owner's part is done without anyone checking it, so only they can add someone to it.
-      if (
-        chosen.length > 1 &&
-        chosen.some((p) => p.owner) &&
-        !(ownerEmail && isMine(b.id, ownerEmail))
-      )
-        throw fail('owner');
+      if (chosen.length > 1 && chosen.some((p) => p.owner) && !asOwner) throw fail('owner');
       // A fixed group stays together: whoever is left behind would keep an amount that is no longer theirs.
       const free = (p: Person) =>
         personState(b, p) === 'picking' ||

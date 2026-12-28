@@ -35,10 +35,10 @@ export type Me = {
   photos: boolean;
   canSignOut: boolean;
 };
+/** Who the owner is when there is no provider: there is only one. */
+export const SINGLE_OWNER = 'owner@bon.local';
 export type SignInInfo =
-  | { method: 'oidc'; provider: string; name?: string }
-  | { method: 'password'; email: string }
-  | { method: 'none' };
+  { method: 'oidc'; provider: string; name?: string } | { method: 'password' } | { method: 'none' };
 
 /** Error codes the client translates. */
 export type ErrorCode =
@@ -49,6 +49,7 @@ export type ErrorCode =
   | 'picked'
   | 'changed'
   | 'owner'
+  | 'iban'
   | 'sum'
   | 'nothing'
   | 'bad'

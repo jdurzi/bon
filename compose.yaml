@@ -1,10 +1,9 @@
 services:
   bon:
     image: ghcr.io/jdurzi/bon:1
-    build: . # only used when there is no image yet
     restart: unless-stopped
     ports:
-      - 3000:3000
+      - 127.0.0.1:3000:3000 # only for a reverse proxy on this machine
     volumes:
       - data:/data
     environment:
@@ -15,7 +14,7 @@ services:
       # Or sign in with Authentik, Authelia, Keycloak, Pocket ID... instead of a password.
       # Callback address: https://bon.example.com/api/auth/callback/oidc
       # AUTH: oidc
-      # OWNER_EMAILS: you@example.com # comma-separated, or * for everyone your provider lets in
+      # OWNER_EMAILS: you@example.com # who may sign in, comma-separated
       # OIDC_ISSUER: https://id.example.com
       # OIDC_CLIENT_ID: bon
       # OIDC_CLIENT_SECRET: from-your-provider

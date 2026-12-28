@@ -1,0 +1,29 @@
+// Keeps the bills with their owner when the way to sign in changes.
+import { eq } from 'drizzle-orm';
+import { SINGLE_OWNER } from '../shared/api';
+import { config } from './config';
+import { db } from './db';
+import { ownerSetting, receipt, user } from './schema';
+
+function move(from: string, to: string) {
+  db.update(receipt).set({ ownerEmail: to }).where(eq(receipt.ownerEmail, from)).run();
+  // Settings the new owner already has win.
+  const has = db.select().from(ownerSetting).where(eq(ownerSetting.email, to)).get();
+  if (has) db.delete(ownerSetting).where(eq(ownerSetting.email, from)).run();
+  else db.update(ownerSetting).set({ email: to }).where(eq(ownerSetting.email, from)).run();
+}
+
+export const settleOwners = () =>
+  db.transaction(() => {
+    const { signIn } = config;
+    if (signIn.method === 'oidc') {
+      const [first] = signIn.emails;
+      if (first && first !== '*') move(SINGLE_OWNER, first);
+      // The password no longer counts, so neither does anyone still signed in with it.
+      db.delete(user).where(eq(user.email, SINGLE_OWNER)).run();
+      return;
+    }
+    // Back to one owner: only when it is clear whose bills these are.
+    const owners = db.selectDistinct({ email: receipt.ownerEmail }).from(receipt).all();
+    if (owners.length === 1 && owners[0]) move(owners[0].email, SINGLE_OWNER);
+  });

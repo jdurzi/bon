@@ -4,6 +4,7 @@ import { genericOAuth } from 'better-auth/plugins';
 import type { Owner } from './bons';
 import { config } from './config';
 import { db } from './db';
+import { settleOwners } from './owners';
 import * as schema from './schema';
 
 const { signIn, origin } = config;
@@ -21,7 +22,8 @@ export const auth = betterAuth({
   trustedOrigins: [origin],
   emailAndPassword: { enabled: signIn.method === 'password', disableSignUp: true },
   session: { expiresIn: 60 * 60 * 24 * 30, updateAge: 60 * 60 * 24 },
-  account: { accountLinking: { enabled: false } },
+  // The verified email address decides who someone is, also after a change of provider.
+  account: { accountLinking: { enabled: true } },
   rateLimit: { enabled: true, window: 60, max: 30 },
   plugins:
     signIn.method === 'oidc'
@@ -79,6 +81,7 @@ async function syncPassword(owner: Owner, password: string) {
     });
   await internalAdapter.deleteUserSessions(user.id);
 }
+settleOwners();
 if (signIn.method === 'password') await syncPassword(signIn.owner, signIn.password);
 
 /** The owner who is asking, if any. */
@@ -87,5 +90,6 @@ export async function currentOwner(headers: Headers): Promise<Owner | null> {
   const user = (await auth.api.getSession({ headers }))?.user;
   if (!user || !isOwner(user.email)) return null;
   if (signIn.method === 'password') return signIn.owner;
-  return { email: user.email.toLowerCase(), name: user.name.split(' ')[0]! };
+  const name = user.name.trim().split(' ')[0] || signIn.fallbackName;
+  return { email: user.email.toLowerCase(), name };
 }

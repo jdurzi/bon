@@ -19,7 +19,7 @@ const services: Service[] = [
     name: 'Revolut',
     host: /^(www\.)?revolut\.me$/,
     fill: (link, cents, text, currency) =>
-      `${link}?currency=${currency}&amount=${cents}&note=${encodeURIComponent(text.slice(0, 64))}`,
+      `${link}?currency=${currency}&amount=${cents}&note=${encodeURIComponent(text.slice(0, 64).toWellFormed())}`,
   },
   { name: 'Tikkie', host: /^(www\.)?tikkie\.me$/, comma: true },
   { name: 'Rabobank', host: /(^|\.)rabobank\.nl$/, comma: true },
@@ -44,7 +44,8 @@ export const fillsIn = (payUrl: string, currency: string) =>
   isPersonal(payUrl) && (currency === 'EUR' || serviceOf(payUrl)?.name !== 'bunq');
 
 /** What the payment is for, within what banks accept. */
-export const paymentText = (text: string) => text.replace(/\s+/g, ' ').trim().slice(0, 100);
+export const paymentText = (text: string) =>
+  text.replace(/\s+/g, ' ').trim().slice(0, 100).toWellFormed();
 
 /** The link to open for this amount; links Bon cannot fill in stay exactly as they are. */
 export function payLink(payUrl: string, cents: number, text: string, currency: string): string {

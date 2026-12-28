@@ -2,7 +2,7 @@ import { ArrowRight, Check } from 'lucide-react';
 import { useState } from 'react';
 import type { BonView } from '../../shared/api';
 import { hasPicks, members, owed, type Person, personState } from '../../shared/split';
-import { api } from '../api';
+import { ApiError, api } from '../api';
 import { useCopy } from '../i18n';
 import { useFail } from '../toasts';
 import { Avatar, ink, Paper, Rule } from '../ui';
@@ -29,15 +29,16 @@ export function Who({
   const next = async () => {
     setBusy(true);
     try {
-      const { groupId } = await api<{ groupId: string }>(`/api/b/${token}/join`, 'POST', {
-        personIds: on,
-      });
+      const withOwner = on.length > 1 && bon.people.some((p) => p.owner && on.includes(p.id));
+      const path = withOwner ? `/api/bons/${bon.id}/join` : `/api/b/${token}/join`;
+      const { groupId } = await api<{ groupId: string }>(path, 'POST', { personIds: on });
       // Nothing to pick means straight to paying.
       if (!hasPicks(bon))
         await api(`/api/b/${token}/${groupId}/pay`, 'POST', { cents: owed(bon, on) });
       onDone(groupId);
     } catch (e) {
-      fail(e);
+      const notOwner = e instanceof ApiError && ['auth', 'gone'].includes(e.code);
+      fail(notOwner ? new ApiError('owner') : e);
       setBusy(false);
     }
   };

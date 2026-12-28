@@ -28,7 +28,11 @@ export function TransferDetails(props: {
     );
   const text = paymentText(props.text);
   const rows = [
-    [t.amount, money(props.cents), pasteCents(props.cents)],
+    [
+      t.amount,
+      money(props.cents),
+      pasteCents(props.cents, props.transfer.iban.startsWith('NL') || undefined),
+    ],
     [t.iban, showIban(props.transfer.iban), props.transfer.iban],
     [t.accountName, props.transfer.name, props.transfer.name],
     [t.reference, text, text],

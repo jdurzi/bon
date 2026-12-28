@@ -57,4 +57,11 @@ describe('payment links', () => {
     expect(name('https://betaalverzoek.rabobank.nl/betaalverzoek/?id=x')).toBe('Rabobank');
     expect(name('https://nottikkie.me/pay')).toBeUndefined();
   });
+  it('survives an emoji where the text is cut off', () => {
+    for (let n = 55; n < 105; n++)
+      for (const site of ['bunq', 'revolut'])
+        expect(() =>
+          payLink(`https://${site}.me/naam`, 100, `${'x'.repeat(n)}🍕🍕`, 'EUR'),
+        ).not.toThrow();
+  });
 });

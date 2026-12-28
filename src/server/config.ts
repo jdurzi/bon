@@ -1,7 +1,8 @@
-// Every setting, read once. The README and .env.example describe them.
+// Every setting, read once. The README describes them.
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { SINGLE_OWNER } from '../shared/api';
 
 const production = process.env.NODE_ENV === 'production';
 
@@ -41,11 +42,9 @@ function secret(): string {
   return readFileSync(file, 'utf8');
 }
 
-const emails = list(read('OWNER_EMAILS')).map((e) => e.toLowerCase());
-
-/** One owner, without a sign-in provider. Their bills stay theirs if a provider is added later. */
+/** One owner, without a provider. Bills move along when that changes later; see owners.ts. */
 const single = () => ({
-  email: emails[0] ?? 'owner@bon.local',
+  email: SINGLE_OWNER,
   name: production
     ? required('OWNER_NAME', 'guests see who they pay')
     : (read('OWNER_NAME') ?? 'Alex'),
@@ -73,6 +72,8 @@ function signIn() {
     issuer: required('OIDC_ISSUER', 'the address of your provider').replace(/\/$/, ''),
     clientId: required('OIDC_CLIENT_ID', 'from your provider'),
     clientSecret: required('OIDC_CLIENT_SECRET', 'from your provider'),
+    /** For a provider that does not send a name. */
+    fallbackName: read('OWNER_NAME') ?? 'Bon',
     /** On the sign-in button. */
     name: read('OIDC_NAME'),
     /** Part of the callback address and stored with each account, so it cannot change later. */
@@ -96,11 +97,16 @@ const url = production
   ? required('PUBLIC_URL', 'the address people open')
   : (read('PUBLIC_URL') ?? 'http://localhost:5173');
 
+if (new URL(url).pathname !== '/')
+  throw new Error('PUBLIC_URL cannot have a path: give Bon its own (sub)domain');
+
+const trustProxy = read('TRUST_PROXY') ?? 'loopback, uniquelocal';
+
 export const config = {
   origin: new URL(url).origin,
   port: Number(read('PORT') ?? 3000),
   host: read('HOST') ?? (production ? '0.0.0.0' : '127.0.0.1'),
-  trustProxy: list(read('TRUST_PROXY') ?? 'loopback, uniquelocal'),
+  trustProxy: trustProxy === 'none' ? false : list(trustProxy),
   logLevel: read('LOG_LEVEL') ?? 'info',
   database,
   secret: secret(),

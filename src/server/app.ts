@@ -44,6 +44,7 @@ export const app = Fastify({
 
 await app.register(helmet, {
   referrerPolicy: { policy: 'no-referrer' },
+  strictTransportSecurity: false, // up to the proxy: it would count for every service on this host
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
@@ -96,14 +97,21 @@ app.get('/health', () => {
 app.get('/api/sign-in', (): SignInInfo => {
   if (signIn.method === 'oidc')
     return { method: 'oidc', provider: signIn.providerId, name: signIn.name };
-  return signIn.method === 'password'
-    ? { method: 'password', email: signIn.owner.email }
-    : { method: 'none' };
+  return { method: signIn.method };
 });
+/** Wrong passwords from everyone together, because an address can be made up on a home network. */
+const guesses = { count: 0, since: 0 };
+const MAX_GUESSES = 30;
+const GUESS_WINDOW = 10 * 60_000;
+
 app.route({
   method: ['GET', 'POST'],
   url: '/api/auth/*',
   handler: async (req, reply) => {
+    const isPassword = !!(req.body as { password?: unknown } | null)?.password;
+    if (Date.now() - guesses.since > GUESS_WINDOW)
+      Object.assign(guesses, { count: 0, since: Date.now() });
+    if (isPassword && guesses.count >= MAX_GUESSES) return reply.code(429).send({ error: 'rate' });
     const headers = fromNodeHeaders(req.headers);
     headers.set('x-forwarded-for', req.ip); // its rate limit counts per address
     const response = await auth.handler(
@@ -113,6 +121,7 @@ app.route({
         ...(req.method === 'GET' ? {} : { body: JSON.stringify(req.body ?? {}) }),
       }),
     );
+    if (isPassword && response.status === 401) guesses.count++;
     reply.code(response.status);
     response.headers.forEach((value, key) => {
       if (key !== 'set-cookie') reply.header(key, value);
@@ -185,6 +194,10 @@ await app.register(async (scope) => {
       req.owner.email,
     ),
   );
+  // The owner's part is done without anyone checking it, so only they can add someone to it.
+  scope.post<Params>('/api/bons/:id/join', async (req) =>
+    bons.join(bons.byId(req.params.id), joinInput.parse(req.body).personIds, true),
+  );
   scope.post<Params>('/api/bons/:id/claim', async (req) =>
     bons.ownerClaim(req.params.id, claimInput.parse(req.body)),
   );
@@ -203,10 +216,9 @@ await app.register(async (scope) => {
 app.get<Params & { Querystring: { group?: string } }>('/api/b/:token', async (req) =>
   bons.guestView(bons.byToken(req.params.token), req.query.group),
 );
-app.post<Params>('/api/b/:token/join', async (req) => {
-  const who = await owner(req);
-  return bons.join(req.params.token, joinInput.parse(req.body).personIds, who?.email);
-});
+app.post<Params>('/api/b/:token/join', async (req) =>
+  bons.join(bons.byToken(req.params.token), joinInput.parse(req.body).personIds),
+);
 app.post<Params>('/api/b/:token/:group/claim', async (req) =>
   bons.guestClaim(req.params.token, req.params.group, claimInput.parse(req.body)),
 );

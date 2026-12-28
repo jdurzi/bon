@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { type FormEvent, useState } from 'react';
-import type { SignInInfo } from '../../shared/api';
+import { SINGLE_OWNER, type SignInInfo } from '../../shared/api';
 import { ApiError, api } from '../api';
 import { useCopy } from '../i18n';
 import { useFail, useToast } from '../toasts';
@@ -8,6 +8,7 @@ import { LangButton, LoadError, Paper, Rule } from '../ui';
 import { authClient } from './auth-client';
 
 export function SignIn() {
+  const { t } = useCopy();
   const info = useQuery({
     queryKey: ['sign-in'],
     queryFn: () => api<SignInInfo>('/api/sign-in'),
@@ -29,8 +30,13 @@ export function SignIn() {
           <h1>Bon</h1>
         </header>
         <Rule />
+        {new URLSearchParams(location.search).has('error') && (
+          <p className="note warn" role="alert">
+            {t.refused}
+          </p>
+        )}
         {info.data.method === 'oidc' && <ProviderButton {...info.data} />}
-        {info.data.method === 'password' && <PasswordForm {...info.data} />}
+        {info.data.method === 'password' && <PasswordForm />}
       </Paper>
     </div>
   );
@@ -43,7 +49,8 @@ function ProviderButton({ provider, name }: { provider: string; name?: string })
     try {
       const { data, error } = await authClient.signIn.social({
         provider,
-        callbackURL: location.href,
+        callbackURL: location.origin + location.pathname,
+        errorCallbackURL: location.origin,
         disableRedirect: true,
       });
       if (error || !data?.url) throw error;
@@ -59,7 +66,7 @@ function ProviderButton({ provider, name }: { provider: string; name?: string })
   );
 }
 
-function PasswordForm({ email }: { email: string }) {
+function PasswordForm() {
   const { t } = useCopy();
   const fail = useFail();
   const toast = useToast();
@@ -69,7 +76,7 @@ function PasswordForm({ email }: { email: string }) {
     e.preventDefault();
     setBusy(true);
     try {
-      const { error } = await authClient.signIn.email({ email, password });
+      const { error } = await authClient.signIn.email({ email: SINGLE_OWNER, password });
       if (!error) return location.reload();
       if (error.status === 401) toast(t.wrongPassword);
       else fail(new ApiError(error.status === 429 ? 'rate' : 'server'));
@@ -81,7 +88,7 @@ function PasswordForm({ email }: { email: string }) {
   return (
     <form className="sign-in" onSubmit={signIn}>
       {/* For password managers; there is only one account. */}
-      <input type="text" autoComplete="username" value={email} readOnly hidden />
+      <input type="text" autoComplete="username" value={SINGLE_OWNER} readOnly hidden />
       <input
         className="field"
         type="password"

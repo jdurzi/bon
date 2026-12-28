@@ -1,6 +1,5 @@
 {
   "name": "bon",
-  "version": "0.1.0",
   "description": "Split a receipt with friends or family: everyone taps what they had and pays their part.",
   "license": "MIT",
   "author": "Jordan Durzi",
@@ -13,7 +12,7 @@
     "dev": "concurrently -k 'tsx watch src/server/main.ts' 'vite'",
     "models": "node scripts/get-models.mjs",
     "build": "tsc --noEmit && vite build && node scripts/build-server.mjs",
-    "start": "node dist/server/main.js",
+    "start": "NODE_ENV=production node dist/server/main.js",
     "check": "biome check .",
     "fix": "biome check --write .",
     "typecheck": "tsc --noEmit",
@@ -47,6 +46,7 @@
     "drizzle-orm": "^0.45.4",
     "esbuild": "^0.28.2",
     "fastify": "^5.12.10",
+    "jose": "^6.3.1",
     "lucide-react": "^1.96.0",
     "motion": "^15.0.3",
     "react": "^19.3.1",

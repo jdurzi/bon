@@ -1,6 +1,7 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { Transfer } from '../../shared/api';
 import { isPersonal } from '../../shared/pay-link';
+import { finished } from '../../shared/split';
 import { db } from '../db';
 import { fail } from '../errors';
 import { ownerSetting, receipt } from '../schema';
@@ -14,6 +15,15 @@ export function settings(email: string): Settings {
 }
 /** What the owner chose in their settings; empty means they want none. */
 export function saveSettings(email: string, chosen: Settings) {
+  const waiting = () =>
+    db
+      .select({ id: receipt.id })
+      .from(receipt)
+      .where(and(eq(receipt.ownerEmail, email), eq(receipt.open, true), eq(receipt.payUrl, '')))
+      .all()
+      .some(({ id }) => !finished(byId(id)));
+  // Without a link, people need the account to pay to.
+  if (!chosen.iban && waiting()) throw fail('iban');
   db.insert(ownerSetting)
     .values({ email, ...chosen })
     .onConflictDoUpdate({ target: ownerSetting.email, set: chosen })
