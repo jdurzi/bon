@@ -1,0 +1,1 @@
+ALTER TABLE `owner_setting` ADD `bank_details` text;

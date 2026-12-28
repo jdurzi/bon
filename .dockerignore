@@ -11,3 +11,4 @@ playwright-report
 docs
 .env
 .git*
+bank.key

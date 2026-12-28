@@ -66,6 +66,8 @@ export const receipt = sqliteTable('receipt', {
 export const ownerSetting = sqliteTable('owner_setting', {
   email: text('email').primaryKey(),
   payUrl: text('pay_url').notNull(),
+  bankDetails: text('bank_details'),
+  // Read only during the upgrade from plaintext storage.
   iban: text('iban').notNull().default(''),
   accountName: text('account_name').notNull().default(''),
 });

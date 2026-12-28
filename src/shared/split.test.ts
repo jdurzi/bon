@@ -68,8 +68,16 @@ describe('split', () => {
     expect(linePaid(b, b.lines[0]!)).toBe(false);
     b.groups[1]!.state = 'paid';
     expect(linePaid(b, b.lines[0]!)).toBe(true);
+    b.groups[0]!.amountCents = 1800;
+    b.groups[1]!.amountCents = 1800;
     // The third person had nothing, so there is nothing to wait for.
     expect(finished(b)).toBe(true);
+  });
+  it('keeps an older underpaid bill open even if every payer is marked paid', () => {
+    const b = bill({ people: people(2), lines: [line('dinner', 3000, 1, true)] });
+    for (const g of b.groups) Object.assign(g, { state: 'paid', amountCents: 1500 });
+    b.groups[0]!.amountCents = 1000;
+    expect(finished(b)).toBe(false);
   });
   it('always adds up to the total', () => {
     const rnd = randomFrom(7);

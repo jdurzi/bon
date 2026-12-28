@@ -124,6 +124,10 @@ export const config = {
   logLevel: read('LOG_LEVEL') ?? 'info',
   database,
   secret: secret(),
+  bankKey:
+    process.env.BANK_KEY_FILE || process.env.BANK_KEY !== undefined
+      ? required('BANK_KEY', 'a 32-byte encryption key in hex')
+      : undefined,
   signIn: signIn(),
   language: choice('DEFAULT_LANGUAGE', ['en', 'nl'], 'en'),
   currency: currency(),

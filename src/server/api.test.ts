@@ -749,3 +749,36 @@ describe('API', () => {
     expect(res.statusCode).toBe(403);
   });
 });
+
+it('keeps shared top-ups intact when cancellation would change another fixed share', async () => {
+  const groups = [await enter(1), await enter(2)];
+  const state = (g: string, state: string) =>
+    call('POST', `/api/bons/${bon.id}/groups/${g}/state`, { state });
+  for (const g of groups) {
+    await pay(g);
+    expect((await state(g, 'paid')).status).toBe(200);
+  }
+  const shared = await call('POST', `/api/bons/${bon.id}/assign`, {
+    lineId: bon.lines[WINE]!.id,
+    personIds: bon.people.slice(1, 3).map((p) => p.id),
+  });
+  expect(shared.status).toBe(200);
+  const cancel = () => call('POST', `${url}/${groups[0]}/reopen`);
+  expect((await cancel()).body.error).toBe('locked');
+  const confirmed = await state(groups[1]!, 'paid');
+  expect(confirmed.status).toBe(200);
+  expect((await cancel()).body.error).toBe('locked');
+  expect((await state(groups[0]!, 'picking')).body.error).toBe('locked');
+  expect(await bonNow()).toEqual(confirmed.body);
+  expectComplete(confirmed.body);
+  expectComplete((await state(groups[0]!, 'paid')).body);
+});
+
+it('gives each owner a stable, private draft scope', async () => {
+  const scope = async (as: string) =>
+    (await call<{ draftScope: string }>('GET', '/api/me', undefined, as)).body.draftScope;
+  const first = await scope(owners[0]!);
+  expect(first).toMatch(/^[\w-]{43}$/);
+  expect(await scope(owners[0]!)).toBe(first);
+  expect(await scope(owners[1]!)).not.toBe(first);
+});

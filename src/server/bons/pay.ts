@@ -117,6 +117,13 @@ function reopen(b: BonView, g: BonView['groups'][number]) {
     db.delete(claim)
       .where(and(claimsOf(b, g.id), eq(claim.extra, true)))
       .run();
+    // Removing a shared extra must not change another group's agreed amount.
+    const after = byId(b.id);
+    for (const other of after.groups) {
+      if (other.id === g.id || other.state === 'picking') continue;
+      const ids = members(after, other.id).map((p) => p.id);
+      if (owed(after, ids) !== other.amountCents) throw fail('locked');
+    }
     db.update(payerGroup)
       .set({ state: 'paid', amountCents: g.paidCents, paidCents: 0 })
       .where(eq(payerGroup.id, g.id))
