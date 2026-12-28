@@ -4,7 +4,7 @@ import { useCopy } from '../i18n';
 import { storage } from '../storage';
 import { useFail, useToast } from '../toasts';
 
-const WANTED = 'notices';
+const NOTICE_OWNER = 'notices';
 
 /** An iPhone only offers this to an app on the home screen; in Safari itself there is nothing to switch. */
 const isPossible =
@@ -34,9 +34,9 @@ const inTime = (work: Promise<void>) =>
   ]);
 
 /** For signing out too: afterwards this phone hears nothing about these bills. */
-export async function stopNotices() {
-  if (!isPossible || !storage.get(WANTED)) return;
-  storage.drop(WANTED);
+export async function stopNotices(scope: string) {
+  if (!isPossible || storage.get(NOTICE_OWNER) !== scope) return;
+  storage.drop(NOTICE_OWNER);
   const subscription = await current();
   if (!subscription) return;
   const { endpoint } = subscription;
@@ -45,21 +45,29 @@ export async function stopNotices() {
 }
 
 /** Phones sometimes replace a subscription, and signing in again starts a new session. */
-export function useKeepNotices(pushKey: string | null) {
+export function useKeepNotices(pushKey: string | null, scope?: string) {
   const { lang } = useCopy();
   useEffect(() => {
-    if (!pushKey || !isPossible || !storage.get(WANTED)) return;
+    if (!pushKey || !isPossible || !scope) return;
+    const owner = storage.get(NOTICE_OWNER);
+    if (!owner) return;
+    // A previous owner or the old device-wide preference cannot grant consent.
+    if (owner !== scope) {
+      void stopNotices(owner).catch(() => {});
+      return;
+    }
     if (Notification.permission === 'granted') register(pushKey, lang).catch(() => {});
-  }, [pushKey, lang]);
+  }, [pushKey, lang, scope]);
 }
 
 /** The switch in the settings, or nothing where notifications cannot work. */
-export function useNotices(pushKey: string | null) {
+export function useNotices(pushKey: string | null, scope: string) {
   const { t, lang } = useCopy();
   const toast = useToast();
   const fail = useFail();
   const [on, setOn] = useState(
-    () => isPossible && Notification.permission === 'granted' && storage.get(WANTED) !== null,
+    () =>
+      isPossible && Notification.permission === 'granted' && storage.get(NOTICE_OWNER) === scope,
   );
   if (!pushKey || !isPossible) return null;
   const turnOn = async () => {
@@ -68,11 +76,11 @@ export function useNotices(pushKey: string | null) {
       return setOn(false);
     }
     await inTime(register(pushKey, lang));
-    storage.set(WANTED, '1');
+    storage.set(NOTICE_OWNER, scope);
   };
   const toggle = () => {
     setOn(!on);
-    (on ? stopNotices() : turnOn()).catch((e) => {
+    (on ? stopNotices(scope) : turnOn()).catch((e) => {
       setOn(on);
       fail(e);
     });

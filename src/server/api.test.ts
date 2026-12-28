@@ -779,7 +779,7 @@ describe('API', () => {
     const bunq = { kind: 'link', value: 'https://bunq.me/eva', name: '' };
     const revolut = { kind: 'link', value: 'https://revolut.me/eva', name: '' };
     const payid = { kind: 'payid', value: '0412 345 678', name: 'E. Jansen' };
-    await call('POST', '/api/bons', input({ currency: 'CHF' }), as);
+    await call('POST', '/api/bons', input({ currency: 'CHF', payUrl: '' }), as);
     expect((await currencies([revolut]))[0]).toBe('CHF');
     expect(await currencies([bunq])).toEqual(['EUR']);
     expect((await currencies([bunq, payid])).toSorted()).toEqual(['AUD', 'EUR']);
@@ -789,8 +789,9 @@ describe('API', () => {
     expect(bon.currency).toBe('EUR');
     for (const currency of ['JPY', 'XYZ'])
       expect((await call('POST', '/api/bons', input({ currency }))).status).toBe(400);
-    const { body } = await call('POST', '/api/bons', input({ currency: 'AUD' }));
-    const edit = (over: object) => call('PUT', `/api/bons/${body.id}`, { ...input(), ...over });
+    const { body } = await call('POST', '/api/bons', input({ currency: 'AUD', payUrl: '' }));
+    const edit = (over: object) =>
+      call('PUT', `/api/bons/${body.id}`, { ...input(), payUrl: '', ...over });
     expect((await edit({})).body.currency).toBe('AUD');
     expect((await edit({ currency: 'EUR' })).body.currency).toBe('EUR');
     url = `/api/b/${body.token}`;
@@ -798,6 +799,29 @@ describe('API', () => {
     const anna = await enter(1);
     await call('POST', `${url}/${anna}/pay`, { cents: owed(bon, [bon.people[1]!.id]) });
     expect((await edit({ currency: 'AUD' })).body.error).toBe('locked');
+  });
+
+  it('rejects invalid payment links and keeps bills with old bad links readable', async () => {
+    const { savePaymentMethods } = await import('./bons');
+    const invalid = { kind: 'link' as const, value: 'https://example.com:abc/pay', name: '' };
+    expect((await call('PUT', '/api/me', { ways: [invalid] })).status).toBe(400);
+    savePaymentMethods(owners[0]!, [invalid]);
+    expect((await call('GET', '/api/bons')).status).toBe(200);
+    expect((await call('GET', url)).status).toBe(200);
+    expect((await bonNow()).ways.map((w) => w.value)).not.toContain(invalid.value);
+    expect((await call('PUT', '/api/me', { ways: [] })).status).toBe(200);
+  });
+
+  it('checks one-off links on create, edit, replacement and read', async () => {
+    const wrong = input({ currency: 'AUD' });
+    expect((await call('POST', '/api/bons', wrong)).status).toBe(400);
+    const path = `/api/bons/${bon.id}`;
+    expect((await call('PUT', path, wrong)).status).toBe(400);
+    const { sqlite } = await import('./db');
+    sqlite.prepare("UPDATE receipt SET currency='AUD' WHERE id=?").run(bon.id);
+    expect((await call('PUT', `${path}/pay-url`, { payUrl: bon.payUrl })).status).toBe(400);
+    expect((await bonNow()).ways.map((w) => w.value)).not.toContain(bon.payUrl);
+    expect((await call('PUT', `${path}/pay-url`, { payUrl: '' })).status).toBe(200);
   });
 
   it('refuses writes from another site', async () => {
@@ -858,7 +882,13 @@ describe('notifications', () => {
     await pay(group);
     return group;
   };
-  const say = (group: string) => call('POST', `${url}/${group}/said-paid`);
+  const current = async (group: string) => (await bonNow()).groups.find((g) => g.id === group)!;
+  const report = async (group: string, event: string, revision?: number) =>
+    call(
+      'POST',
+      `${url}/${group}/${event}?revision=${revision ?? (await current(group)).revision}`,
+    );
+  const say = (group: string) => report(group, 'said-paid');
   const titles = () => sent.map((s) => s.notification.title);
 
   beforeEach(async () => {
@@ -891,6 +921,42 @@ describe('notifications', () => {
     });
   });
 
+  it('resets payment reports and reminders when the owner covers an item', async () => {
+    const group = await enter(1);
+    await tap(group, WINE, [1]);
+    await pay(group);
+    await say(group);
+    const old = await current(group);
+    expect(old.saidPaid).toBe(true);
+    const result = await call('POST', `/api/bons/${bon.id}/treat`, {
+      lineId: bon.lines[WINE]!.id,
+      personIds: [bon.people[1]!.id],
+      on: true,
+    });
+    expect(result.status).toBe(200);
+    expect(await current(group)).toMatchObject({
+      amountCents: 1250,
+      saidPaid: false,
+      revision: old.revision + 1,
+    });
+    expect((await report(group, 'said-paid', old.revision)).body.error).toBe('changed');
+    await listen(phone('phone'));
+    await say(group);
+    expect(titles()).toEqual(['Anna paid €12.50']);
+  });
+
+  it('ignores late reports after reopening even at the same amount', async () => {
+    const group = await ready();
+    const old = await current(group);
+    await call('POST', `${url}/${group}/reopen`);
+    await pay(group);
+    await report(group, 'went-to-pay', old.revision);
+    const { findPaymentReminders } = await import('./bons');
+    expect(findPaymentReminders(Date.now() + 360000)).toEqual([]);
+    expect((await report(group, 'said-paid', old.revision)).body.error).toBe('changed');
+    expect((await current(group)).saidPaid).toBe(false);
+  });
+
   it('tells nobody else, and nothing to an owner who did not ask', async () => {
     await listen(phone('phone'), eva);
     await say(await ready());
@@ -898,16 +964,16 @@ describe('notifications', () => {
   });
 
   it('guesses after five minutes, unless the guest already said it', async () => {
-    const { guessPaid } = await import('./bons');
-    const { tell } = await import('./notices');
+    const { findPaymentReminders } = await import('./bons');
+    const { sendPaymentNotice } = await import('./notices');
     await listen(phone('phone'), jordan);
     const later = Date.now() + 6 * 60_000;
-    const guess = (now?: number) => Promise.all(guessPaid(now).map(tell));
+    const guess = (now?: number) => Promise.all(findPaymentReminders(now).map(sendPaymentNotice));
 
     const group = await ready();
     await guess(later);
     expect(sent, 'they never went to pay').toEqual([]);
-    await call('POST', `${url}/${group}/went-to-pay`);
+    await report(group, 'went-to-pay');
     await guess();
     expect(sent, 'too soon').toEqual([]);
     await guess(later);
@@ -921,7 +987,7 @@ describe('notifications', () => {
     await pay(group);
     const again = (await bonNow()).groups.find((g) => g.id === group);
     expect(again).toMatchObject({ state: 'pending', saidPaid: false });
-    await call('POST', `${url}/${group}/went-to-pay`);
+    await report(group, 'went-to-pay');
     await say(group);
     await guess(later);
     expect(titles().slice(1)).toEqual(['Anna and Bram paid €61.00']);

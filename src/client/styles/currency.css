@@ -1,0 +1,47 @@
+.currency-picker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.currency-picker svg {
+  color: var(--soft);
+}
+.currency-picker select {
+  position: absolute;
+  inset: 50% -8px auto;
+  height: 44px;
+  transform: translateY(-50%);
+  opacity: 0;
+}
+.currency-picker:has(:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+.plain-amount input {
+  font-size: 46px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  min-height: 60px;
+  max-width: 80%;
+  border-bottom: 2px solid var(--hair);
+}
+.plain-amount input::placeholder {
+  color: var(--edge);
+  opacity: 0.6;
+}
+.per-person {
+  text-align: center;
+  margin-top: 20px;
+  color: var(--soft);
+}
+.per-person .num {
+  color: var(--text);
+  font-weight: 500;
+  font-size: 20px;
+}
+.person .chip {
+  padding: 0 14px;
+  font-size: 15px;
+}

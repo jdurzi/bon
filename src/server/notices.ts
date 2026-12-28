@@ -66,7 +66,7 @@ function message(notice: PaymentNotice, language: 'en' | 'nl') {
   });
 }
 
-export async function tell(notice: PaymentNotice) {
+export async function sendPaymentNotice(notice: PaymentNotice) {
   if (!config.notifications) return;
   const rows = db
     .select({ to: pushSubscription })

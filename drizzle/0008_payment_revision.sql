@@ -1,0 +1,1 @@
+ALTER TABLE `payer_group` ADD `revision` integer DEFAULT 0 NOT NULL;

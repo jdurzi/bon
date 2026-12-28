@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { BonInput, BonView, Me } from '../../shared/api';
 import type { Parsed } from '../../shared/parse-receipt';
-import { isOnce, suits, type Way } from '../../shared/ways';
+import { isSingleUseLink, type PaymentMethod, supportsCurrency } from '../../shared/ways';
 import { api } from '../api';
 import { useShare } from '../owner/useShare';
 import { back } from '../route';
@@ -115,8 +115,9 @@ export function Setup({ me, bon }: { me: Me; bon?: BonView }) {
     }
   };
 
-  /** Where to pay is only asked when nothing Bon knows suits this bill. */
-  const asks = !shared && !draft.payUrl && !me.ways.some((way) => suits(way, draft.currency));
+  /** Ask only when no saved payment method supports the bill currency. */
+  const asks =
+    !shared && !draft.payUrl && !me.ways.some((way) => supportsCurrency(way, draft.currency));
   const steps = asks || step === 2 ? 3 : 2;
   if (step === 0 && !draft.lines.length)
     return (
@@ -139,11 +140,11 @@ export function Setup({ me, bon }: { me: Me; bon?: BonView }) {
     else void save(changed, last);
   };
   /** A link for one bill goes with that bill; anything else Bon remembers. */
-  const pay = async (way: Way | null) => {
+  const pay = async (way: PaymentMethod | null) => {
     try {
-      if (way && !isOnce(way))
+      if (way && !isSingleUseLink(way))
         client.setQueryData(['me'], await api<Me>('/api/me', 'PUT', { ways: [...me.ways, way] }));
-      await save({ ...draft, payUrl: way && isOnce(way) ? way.value : '' }, true);
+      await save({ ...draft, payUrl: way && isSingleUseLink(way) ? way.value : '' }, true);
     } catch (e) {
       fail(e);
     }

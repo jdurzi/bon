@@ -1,0 +1,8 @@
+/* On its way out, played by motion.ts. Last, because nothing may start again here. */
+.leaving {
+  overflow: hidden;
+}
+.leaving,
+.leaving * {
+  animation: none;
+}

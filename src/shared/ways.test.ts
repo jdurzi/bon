@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { present, recognise } from './way-formats';
-import { currencyOf, isOnce, suits, type Way } from './ways';
+import { currencyOf, isSingleUseLink, type PaymentMethod, supportsCurrency } from './ways';
 
 const kindOf = (typed: string, currency = 'EUR') => recognise(typed, currency)?.kind ?? null;
-const way = (typed: string, currency = 'EUR'): Way => ({
+const way = (typed: string, currency = 'EUR'): PaymentMethod => ({
   name: '',
   ...recognise(typed, currency)!,
 });
@@ -27,6 +27,14 @@ describe('recognising a way to be paid', () => {
     expect(kindOf('anna@example.com')).toBe('text');
     expect(kindOf('+31 6 12345678')).toBeNull();
   });
+  it('keeps cash and instructions containing a phone number as text', () => {
+    for (const text of ['Cash', 'Contant', 'Cash please or call 0412 345 678'])
+      expect(recognise(text, 'AUD')).toEqual({ kind: 'text', value: text });
+    expect(recognise('https://example.com:abc/pay', 'EUR')).toBeNull();
+    expect(
+      present({ kind: 'link', value: 'https://example.com:abc/pay', name: '' }).label,
+    ).toContain('example.com');
+  });
   it('shows anything else as it was typed', () => {
     for (const typed of ['Zelle 555 0100', 'Cash is fine', 'BSB 062-000, account 1234 5678'])
       expect(recognise(typed, 'USD')).toEqual({ kind: 'text', value: typed });
@@ -46,19 +54,19 @@ describe('recognising a way to be paid', () => {
   });
 });
 
-it('knows which bills a way suits', () => {
+it('checks currency compatibility for each payment method', () => {
   expect(currencyOf(way('tikkie.me/pay/abc'))).toBe('EUR');
   expect(currencyOf(way('NL91 ABNA 0417 1643 00'))).toBe('EUR');
   expect(currencyOf(way('GB29 NWBK 6016 1331 9268 19'))).toBeUndefined();
   expect(currencyOf(way('0412 345 678'))).toBe('AUD');
   for (const typed of ['revolut.me/anna', 'example.com/pay', 'Zelle 555 0100'])
-    expect(suits(way(typed), 'CHF'), typed).toBe(true);
+    expect(supportsCurrency(way(typed), 'CHF'), typed).toBe(true);
 });
 it('knows which links are for one bill', () => {
   for (const typed of ['tikkie.me/pay/abc', 'bunq.me/t/abc'])
-    expect(isOnce(way(typed)), typed).toBe(true);
+    expect(isSingleUseLink(way(typed)), typed).toBe(true);
   for (const typed of ['bunq.me/anna', 'example.com/pay', 'NL91 ABNA 0417 1643 00'])
-    expect(isOnce(way(typed)), typed).toBe(false);
+    expect(isSingleUseLink(way(typed)), typed).toBe(false);
 });
 it('shows a way for people, and copies it for bank apps', () => {
   expect(present(way('NL91ABNA0417164300'))).toMatchObject({

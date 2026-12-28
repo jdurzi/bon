@@ -1,13 +1,13 @@
 import { Check, Copy, ExternalLink } from 'lucide-react';
 import { fillsIn, payLink, paymentText, serviceOf } from '../../shared/pay-link';
-import type { PayWay } from '../../shared/ways';
+import type { PresentedPaymentMethod } from '../../shared/ways';
 import { useCopied } from '../copy';
 import { useCopy } from '../i18n';
 import { money } from '../money';
 
 /** One way to pay: a link to follow, or something to copy into a bank app. */
 export function WayButton(props: {
-  way: PayWay;
+  way: PresentedPaymentMethod;
   cents: number;
   currency: string;
   /** What the payment is for, on links that take it along. */
@@ -44,9 +44,8 @@ export function WayButton(props: {
       <button
         type="button"
         className={look}
-        onClick={() => {
-          void copy(way.value);
-          props.onCopy();
+        onClick={async () => {
+          if (await copy(way.value)) props.onCopy();
         }}
       >
         {copied ? t.copiedWay(what) : t.copyWay(what)}

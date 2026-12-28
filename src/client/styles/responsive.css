@@ -1,0 +1,40 @@
+@media (max-width: 389px) {
+  .table-chip svg {
+    display: none;
+  }
+  .table-chip {
+    padding: 0 12px;
+  }
+}
+@media (max-width: 359px) {
+  .paper {
+    padding-inline: 16px;
+  }
+  .names {
+    grid-template-columns: 1fr;
+  }
+  .steps {
+    gap: 12px;
+  }
+}
+@media (min-width: 700px) {
+  .table {
+    padding-top: 24px;
+  }
+  .sheet {
+    margin: auto;
+    border-radius: 20px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    /* biome-ignore lint/complexity/noImportantStyles: has to win from every rule above */
+    animation-duration: 0.01ms !important;
+    /* biome-ignore lint/complexity/noImportantStyles: an endless animation this short would flicker */
+    animation-iteration-count: 1 !important;
+    /* biome-ignore lint/complexity/noImportantStyles: has to win from every rule above */
+    transition-duration: 0.01ms !important;
+  }
+}
