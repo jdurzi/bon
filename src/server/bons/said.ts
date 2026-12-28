@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, lt } from 'drizzle-orm';
+import { and, eq, isNotNull, lt, sql } from 'drizzle-orm';
 import type { BonView } from '../../shared/api';
 import { dueCents, members } from '../../shared/split';
 import { db } from '../db';
@@ -19,7 +19,12 @@ export type PaymentNotice = {
 };
 
 /** For an amount nobody has said or heard anything about yet. */
-export const UNHEARD = { wentAt: null, saidPaid: false, told: false } as const;
+export const UNHEARD = {
+  revision: sql`${payerGroup.revision} + 1`,
+  wentAt: null,
+  saidPaid: false,
+  told: false,
+} as const;
 
 /** Marks this payment as told, and gives the notice the first time. */
 function once(kind: PaymentNotice['kind'], b: BonView, groupId: string): PaymentNotice | null {
@@ -47,16 +52,19 @@ function once(kind: PaymentNotice['kind'], b: BonView, groupId: string): Payment
 }
 
 /** The guest opened their bank, or copied where to send the money. */
-export function wentToPay(token: string, groupId: string) {
-  if (groupOf(byToken(token), groupId).state !== 'pending') return;
+export function wentToPay(token: string, groupId: string, revision: number) {
+  const group = groupOf(byToken(token), groupId);
+  if (group.state !== 'pending' || group.revision !== revision) return;
   db.update(payerGroup).set({ wentAt: Date.now() }).where(eq(payerGroup.id, groupId)).run();
 }
 
-export const sayPaid = (token: string, groupId: string) =>
+export const sayPaid = (token: string, groupId: string, revision: number) =>
   db.transaction(
     () => {
       const b = byToken(token);
-      if (groupOf(b, groupId).state !== 'pending') throw fail('locked');
+      const group = groupOf(b, groupId);
+      if (group.revision !== revision) throw fail('changed');
+      if (group.state !== 'pending') throw fail('locked');
       db.update(payerGroup).set({ saidPaid: true }).where(eq(payerGroup.id, groupId)).run();
       return { view: guestView(byToken(token), groupId), notice: once('said', b, groupId) };
     },

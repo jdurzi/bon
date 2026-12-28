@@ -34,3 +34,15 @@ export function isCurrency(code: string): boolean {
   const format = new Intl.NumberFormat('en', { style: 'currency', currency: code });
   return format.resolvedOptions().maximumFractionDigits === 2;
 }
+
+/** "$" is clear enough at home; for another currency it says whose dollar: "A$". */
+export const currencySymbol = (currency: string, home: string | undefined) =>
+  currency !== home && currency === 'USD'
+    ? 'US$'
+    : (new Intl.NumberFormat('en', {
+        style: 'currency',
+        currency,
+        currencyDisplay: currency === home ? 'narrowSymbol' : 'symbol',
+      })
+        .formatToParts(0)
+        .find((part) => part.type === 'currency')?.value ?? currency);

@@ -4,6 +4,7 @@ import { currencyOf, type PayWay, suits, type Way } from '../../shared/ways';
 import { decryptWays, encryptWays } from '../bank';
 import { config } from '../config';
 import { db } from '../db';
+import { fail } from '../errors';
 import { ownerSetting, receipt } from '../schema';
 import { byId } from './read';
 
@@ -46,11 +47,17 @@ export function payWays(bill: { ownerEmail: string; payUrl: string; currency: st
   const own = waysOf(bill.ownerEmail).filter((way) => suits(way, bill.currency));
   const isLink = (way: Way) => way.kind === 'link';
   const links = own.filter(isLink);
-  if (bill.payUrl) links.unshift({ kind: 'link', value: bill.payUrl, name: '' });
+  const link: Way = { kind: 'link', value: bill.payUrl, name: '' };
+  if (bill.payUrl && suits(link, bill.currency)) links.unshift(link);
   return [...links, ...own.filter((way) => !isLink(way))].map(present);
 }
 
+export function checkBillLink(payUrl: string, currency: string) {
+  if (payUrl && !suits({ kind: 'link', value: payUrl, name: '' }, currency)) throw fail('bad');
+}
+
 export function setPayUrl(id: string, payUrl: string) {
+  checkBillLink(payUrl, byId(id).currency);
   db.update(receipt).set({ payUrl }).where(eq(receipt.id, id)).run();
   return byId(id);
 }

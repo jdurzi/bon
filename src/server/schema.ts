@@ -107,6 +107,7 @@ export const payerGroup = sqliteTable('payer_group', {
   /** When they last went to their bank for this amount, in milliseconds. */
   wentAt: integer('went_at'),
   /** They say it has been paid; only the owner can see whether it came in. */
+  revision: integer('revision').notNull().default(0),
   saidPaid: integer('said_paid', { mode: 'boolean' }).notNull().default(false),
   /** The owner has had a notification about this amount. */
   told: integer('told', { mode: 'boolean' }).notNull().default(false),

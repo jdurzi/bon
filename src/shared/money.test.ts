@@ -1,7 +1,11 @@
 import { expect, it } from 'vitest';
-import { formatMoney, parseMoney } from './money';
+import { currencySymbol, formatMoney, parseMoney } from './money';
 import { randomFrom } from './test-random';
 
+it('distinguishes US and Australian dollars on either installation', () => {
+  for (const home of ['USD', 'AUD', 'EUR'])
+    expect(currencySymbol('USD', home)).not.toBe(currencySymbol('AUD', home));
+});
 it('writes amounts as people do where they live', () => {
   const plain = (s: string) => s.replace(/\s/g, ' ').replace('’', "'");
   expect(plain(formatMoney(123456, 'nl-NL'))).toBe('1.234,56');

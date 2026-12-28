@@ -215,6 +215,25 @@ test('an IBAN next to the link, ready to copy', async ({ page, baseURL }) => {
   await button(page, 'Other ways to pay').click();
   await expect(page.getByText('NL91 ABNA 0417 1643 00')).toBeVisible();
   await expect(page.getByText('Check the name: J. Example')).toBeVisible();
+  const reports: string[] = [];
+  page.on('request', (req) => {
+    if (req.url().includes('went-to-pay')) reports.push(req.url());
+  });
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async () => {
+          throw new Error('denied');
+        },
+      },
+    }),
+  );
+  await button(page, 'Copy IBAN').click();
+  await expect(page.getByText('Couldn’t copy. Press and hold the text.')).toBeVisible();
+  expect(reports).toEqual([]);
+  await expect(button(page, 'I’ve paid')).toHaveCount(0);
+  await page.evaluate(() => Reflect.deleteProperty(navigator, 'clipboard'));
   await button(page, 'Copy IBAN').click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('NL91ABNA0417164300');
   await expect(page.getByText('Now pay € 15.00 in your bank app.')).toBeVisible();
@@ -244,6 +263,7 @@ test('a PayID never changes what a bill cost', async ({ page, browser }) => {
   await button(anna, /Smashed Avo/).click();
   await anna.getByRole('button', { name: 'Pay', exact: true }).click();
   await button(anna, 'Looks right').click();
+  await expect(anna.getByText(/· AUD$/)).toBeVisible();
   await expect(button(anna, 'Copy A$ 24.50')).toBeVisible();
   await expect(button(anna, 'Copy PayID')).toBeVisible();
 

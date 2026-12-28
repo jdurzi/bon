@@ -1,7 +1,7 @@
 import { electronicFormatIBAN, friendlyFormatIBAN, isValidIBAN } from 'ibantools';
 import { type PhoneNumber, parsePhoneNumberFromString } from 'libphonenumber-js/mobile';
 import { regexes } from 'zod/v4/core';
-import { isLink, serviceOf, tidyLink } from './pay-link';
+import { isLink, parseLink, serviceOf, tidyLink } from './pay-link';
 import type { PayWay, Way, WayKind } from './ways';
 
 type Format = {
@@ -18,7 +18,10 @@ const link: Format = {
   isValid: isLink,
   present: (value) => {
     const service = serviceOf(value);
-    const { host, pathname } = new URL(value);
+    const parsed = parseLink(value);
+    // Keep an invalid legacy entry visible to its owner so they can remove it.
+    if (!parsed) return { label: value, shown: '' };
+    const { host, pathname } = parsed;
     const site = host.replace(/^www\./, '');
     return { label: service?.name ?? site, shown: site + pathname, comma: service?.comma };
   },
@@ -35,7 +38,8 @@ const iban: Format = {
   }),
 };
 
-const mobile = (text: string) => parsePhoneNumberFromString(text, 'AU');
+const mobile = (text: string) =>
+  parsePhoneNumberFromString(text.trim(), { defaultCountry: 'AU', extract: false });
 const showMobile = (number: PhoneNumber) =>
   number.country === 'AU' ? number.formatNational() : number.formatInternational();
 
@@ -74,6 +78,8 @@ export function recognise(typed: string, currency: string): Omit<Way, 'name'> | 
   };
   // Elsewhere an email address or a foreign number is more likely to be something else.
   const isPayId = currency === 'AUD' || mobile(typed)?.country === 'AU';
+  if (/^https?:/i.test(typed.trim())) return as('link');
+  if (/^(cash|contant)$/i.test(typed.trim())) return as('text');
   return (
     as('link') ??
     as('iban') ??

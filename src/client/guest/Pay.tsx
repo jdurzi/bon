@@ -41,14 +41,14 @@ export function Pay({ bon, token, group }: { bon: BonView; token: string; group:
   const [more, setMore] = useState(false);
   const text = `${names(us, lang)} - ${bon.title}`;
   // Back from the bank: the same page should not look as if nothing happened. Something added later is a new amount.
-  const opened = `opened:${group}:${amount}`;
+  const opened = `opened:${group}:v${g.revision}`;
   const [went, setWent] = useState('');
   const beenThere = went === opened || storage.get(opened) !== null;
   const [copied, copyThis] = useCopied(2500);
-  const copy = () => void copyThis(pasteCents(amount, first?.comma));
+  const copy = (comma?: boolean) => copyThis(pasteCents(amount, comma));
   const goPay = () => {
     // The phone is about to show another app, so this has to be on its way at once.
-    navigator.sendBeacon(`/api/b/${token}/${group}/went-to-pay`);
+    navigator.sendBeacon(`/api/b/${token}/${group}/went-to-pay?revision=${g.revision}`);
     storage.set(opened, '1');
     setWent(opened);
   };
@@ -56,7 +56,10 @@ export function Pay({ bon, token, group }: { bon: BonView; token: string; group:
   const sayPaid = async () => {
     setTelling(true);
     try {
-      const told = await api<BonView>(`/api/b/${token}/${group}/said-paid`, 'POST');
+      const told = await api<BonView>(
+        `/api/b/${token}/${group}/said-paid?revision=${g.revision}`,
+        'POST',
+      );
       await putBon(client, ['b', token, group], told);
     } catch (e) {
       fail(e);
@@ -72,8 +75,11 @@ export function Pay({ bon, token, group }: { bon: BonView; token: string; group:
       text={text}
       main={main}
       onOpen={(filled) => {
-        if (!filled) copy();
-        goPay();
+        if (filled) goPay();
+        else
+          void copy(way.comma).then((ok) => {
+            if (ok) goPay();
+          });
       }}
       onCopy={goPay}
     />
@@ -85,7 +91,9 @@ export function Pay({ bon, token, group }: { bon: BonView; token: string; group:
       <header className="head">
         <Avatars people={us} />
         <h1>{names(us, lang)}</h1>
-        <p>{bon.title}</p>
+        <p>
+          {bon.title} · {currency}
+        </p>
       </header>
       <Rule />
       {g.state === 'pending' ? (
@@ -94,9 +102,8 @@ export function Pay({ bon, token, group }: { bon: BonView; token: string; group:
           <button
             type="button"
             className="amount"
-            onClick={() => {
-              copy();
-              if (!first) goPay(); // nowhere else to go from here
+            onClick={async () => {
+              if ((await copy(first?.comma)) && !first) goPay();
             }}
             aria-label={`${t.copy} ${money(amount, currency)}`}
           >

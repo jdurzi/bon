@@ -50,6 +50,7 @@ function load(r: Row): BonView {
         state: payerGroup.state,
         amountCents: payerGroup.amountCents,
         paidCents: payerGroup.paidCents,
+        revision: payerGroup.revision,
         saidPaid: payerGroup.saidPaid,
       })
       .from(payerGroup)

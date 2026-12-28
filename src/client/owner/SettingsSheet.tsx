@@ -29,7 +29,7 @@ export function SettingsSheet(props: { me: Me; bon?: BonView; onClose: () => voi
   const [open, setOpen] = useState('');
   const [typed, setTyped] = useState(NOTHING);
   const currency = bon?.currency ?? me.currencies[0]!;
-  const { way, ready } = readTyped(typed, currency, false);
+  const { way, ready } = readTyped(typed, currency, !!bon);
   const misplaced = !!way && isOnce(way) && !bon;
 
   const attempt = async (change: () => Promise<unknown>) => {
@@ -74,9 +74,9 @@ export function SettingsSheet(props: { me: Me; bon?: BonView; onClose: () => voi
       undo: () => saveWays(me.ways),
     })),
   ];
-  const notices = useNotices(me.pushKey);
+  const notices = useNotices(me.pushKey, me.draftScope);
   const signOut = async () => {
-    await stopNotices();
+    await stopNotices(me.draftScope);
     await authClient.signOut();
     storage.dropOwner();
     location.reload();
@@ -103,7 +103,13 @@ export function SettingsSheet(props: { me: Me; bon?: BonView; onClose: () => voi
             if (ready && !misplaced) void add();
           }}
         >
-          <WayField label={t.askWay} typed={typed} onChange={setTyped} currency={currency} />
+          <WayField
+            label={t.askWay}
+            typed={typed}
+            onChange={setTyped}
+            currency={currency}
+            forBill={!!bon}
+          />
           {misplaced && <p className="note">{t.wayOnce}</p>}
           <div className="row">
             <button type="button" className="plain" onClick={() => setShow('ways')}>

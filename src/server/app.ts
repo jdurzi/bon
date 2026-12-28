@@ -231,15 +231,20 @@ app.post<Params>('/api/b/:token/:group/claim', async (req) =>
 app.post<Params>('/api/b/:token/:group/pay', async (req) =>
   bons.pay(req.params.token, req.params.group, payInput.parse(req.body).cents),
 );
+const paymentReport = z.object({ revision: z.string().regex(/^\d+$/).transform(Number) });
 app.post<Params>('/api/b/:token/:group/went-to-pay', async (req) => {
-  bons.wentToPay(req.params.token, req.params.group);
+  bons.wentToPay(req.params.token, req.params.group, paymentReport.parse(req.query).revision);
   return { ok: true };
 });
 /** The guest never waits for, or hears about, the owner's notification. */
 export const notify = (notice: bons.PaymentNotice) =>
   void tell(notice).catch((error: Error) => app.log.warn(error.message));
 app.post<Params>('/api/b/:token/:group/said-paid', async (req) => {
-  const { view, notice } = bons.sayPaid(req.params.token, req.params.group);
+  const { view, notice } = bons.sayPaid(
+    req.params.token,
+    req.params.group,
+    paymentReport.parse(req.query).revision,
+  );
   if (notice) notify(notice);
   return view;
 });

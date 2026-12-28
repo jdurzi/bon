@@ -27,8 +27,14 @@ export function useCopied(shownFor = Number.POSITIVE_INFINITY) {
   const copy = useCallback(
     (text: string) =>
       copyText(text).then(
-        () => setAt(Date.now()),
-        () => toast(t.notCopied),
+        () => {
+          setAt(Date.now());
+          return true;
+        },
+        () => {
+          toast(t.notCopied);
+          return false;
+        },
       ),
     [toast, t],
   );

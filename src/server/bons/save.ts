@@ -7,6 +7,7 @@ import { db } from '../db';
 import { fail } from '../errors';
 import { claim, line, payerGroup, person, receipt } from '../schema';
 import { dropEmptyGroups, settleOwner } from './groups';
+import { checkBillLink } from './payment';
 import { byId, type Owner } from './read';
 import { UNHEARD } from './said';
 
@@ -21,6 +22,7 @@ export const save = (id: string | null, input: BonInput, owner: Owner) =>
       if (input.people.filter((p) => p.owner).length > 1) throw fail('bad');
       const open = input.publish || !!before?.open;
       const currency = input.currency ?? before?.currency ?? config.currency;
+      checkBillLink(input.payUrl, currency);
       if (open) {
         if (
           !input.lines.length ||

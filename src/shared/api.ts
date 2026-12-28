@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { isCurrency } from './money';
+import { isLink } from './pay-link';
 import type { Bill } from './split';
 import { formats } from './way-formats';
 import type { PayWay, Way } from './ways';
@@ -64,14 +65,7 @@ export type ErrorCode =
 
 const id = z.string().min(1).max(64);
 const cents = z.number().int().min(-10_000_000).max(10_000_000);
-export const payUrlInput = z.union([
-  z.literal(''),
-  z
-    .string()
-    .trim()
-    .max(500)
-    .refine((s) => URL.canParse(s) && new URL(s).protocol === 'https:'),
-]);
+export const payUrlInput = z.union([z.literal(''), z.string().trim().max(500).refine(isLink)]);
 const wayInput = z
   .object({
     kind: z.enum(['link', 'iban', 'payid', 'text']),

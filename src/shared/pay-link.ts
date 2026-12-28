@@ -29,18 +29,18 @@ const services: Service[] = [
   { name: 'ING', host: /(^|\.)ing\.nl$/, comma: true, only: 'EUR' },
 ];
 
-const parse = (payUrl: string) => {
+export const parseLink = (payUrl: string) => {
   const url = URL.canParse(payUrl) ? new URL(payUrl) : null;
   return url?.protocol === 'https:' ? url : null;
 };
 /** The payment service behind a link, when Bon knows it. */
 export function serviceOf(payUrl: string): Service | undefined {
-  const host = parse(payUrl)?.hostname ?? '';
+  const host = parseLink(payUrl)?.hostname ?? '';
   return services.find((s) => s.host.test(host));
 }
 /** A link to someone's own page, such as bunq.me/name: it keeps working for every bill. */
 export const isPersonal = (payUrl: string) =>
-  !!serviceOf(payUrl)?.fill && /^\/[^/]+\/?$/.test(parse(payUrl)?.pathname ?? '');
+  !!serviceOf(payUrl)?.fill && /^\/[^/]+\/?$/.test(parseLink(payUrl)?.pathname ?? '');
 
 /** Whether the amount is already there when the link opens. */
 export const fillsIn = (payUrl: string, currency: string) =>
@@ -52,7 +52,7 @@ export const paymentText = (text: string) =>
 
 /** The link to open for this amount; links Bon cannot fill in stay exactly as they are. */
 export function payLink(payUrl: string, cents: number, text: string, currency: string): string {
-  const url = parse(payUrl);
+  const url = parseLink(payUrl);
   const fill = serviceOf(payUrl)?.fill;
   if (!url || !fill || !fillsIn(payUrl, currency)) return payUrl;
   const link = `https://${url.hostname.replace(/^www\./, '')}${url.pathname.replace(/\/$/, '')}`;
@@ -60,7 +60,8 @@ export function payLink(payUrl: string, cents: number, text: string, currency: s
 }
 
 /** Good enough to share: a full https address. */
-export const isLink = (s: string) => /^https:\/\/\S+\.\S+/.test(s);
+export const isLink = (s: string) =>
+  s.startsWith('https://') && !/\s/.test(s) && !!parseLink(s)?.hostname.includes('.');
 
 /** Takes "bunq.me/name" without https:// in front, or a whole message with a link in it. */
 export function tidyLink(text: string): string {

@@ -44,9 +44,8 @@ export function WayButton(props: {
       <button
         type="button"
         className={look}
-        onClick={() => {
-          void copy(way.value);
-          props.onCopy();
+        onClick={async () => {
+          if (await copy(way.value)) props.onCopy();
         }}
       >
         {copied ? t.copiedWay(what) : t.copyWay(what)}

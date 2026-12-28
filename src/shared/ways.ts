@@ -1,4 +1,4 @@
-import { isPersonal, serviceOf } from './pay-link';
+import { isLink, isPersonal, serviceOf } from './pay-link';
 
 export type WayKind = 'link' | 'iban' | 'payid' | 'text';
 /** One way an owner can be paid. Text is anything Bon does not know: guests see it as it was typed. */
@@ -21,7 +21,8 @@ export function currencyOf({ kind, value }: Way): string | undefined {
   if (kind === 'payid') return 'AUD';
   return kind === 'iban' && EURO_IBAN.test(value) ? 'EUR' : undefined;
 }
-export const suits = (way: Way, currency: string) => (currencyOf(way) ?? currency) === currency;
+export const suits = (way: Way, currency: string) =>
+  (way.kind !== 'link' || isLink(way.value)) && (currencyOf(way) ?? currency) === currency;
 
 /** A Tikkie and the like ask for one payment, so they belong to one bill. */
 export const isOnce = ({ kind, value }: Way) =>

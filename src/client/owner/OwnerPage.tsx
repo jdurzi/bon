@@ -32,7 +32,7 @@ export function OwnerPage({ path }: { path: string }) {
     staleTime: 60_000,
   });
   const client = useQueryClient();
-  useKeepNotices(me.data?.pushKey ?? null);
+  useKeepNotices(me.data?.pushKey ?? null, me.data?.draftScope);
   if (me.error instanceof ApiError && me.error.code === 'auth') return <SignIn />;
   if (!me.data)
     return (

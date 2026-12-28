@@ -27,6 +27,14 @@ describe('recognising a way to be paid', () => {
     expect(kindOf('anna@example.com')).toBe('text');
     expect(kindOf('+31 6 12345678')).toBeNull();
   });
+  it('keeps cash and instructions containing a phone number as text', () => {
+    for (const text of ['Cash', 'Contant', 'Cash please or call 0412 345 678'])
+      expect(recognise(text, 'AUD')).toEqual({ kind: 'text', value: text });
+    expect(recognise('https://example.com:abc/pay', 'EUR')).toBeNull();
+    expect(
+      present({ kind: 'link', value: 'https://example.com:abc/pay', name: '' }).label,
+    ).toContain('example.com');
+  });
   it('shows anything else as it was typed', () => {
     for (const typed of ['Zelle 555 0100', 'Cash is fine', 'BSB 062-000, account 1234 5678'])
       expect(recognise(typed, 'USD')).toEqual({ kind: 'text', value: typed });

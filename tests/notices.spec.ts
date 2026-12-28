@@ -5,7 +5,9 @@ import { test } from './server';
 const phone = (page: Page, answer: NotificationPermission) =>
   page.addInitScript((answer) => {
     const asked = { times: 0 };
-    let permission: NotificationPermission = 'default';
+    let permission: NotificationPermission = sessionStorage.getItem('granted')
+      ? 'granted'
+      : 'default';
     Object.assign(window, { asked });
     Object.defineProperty(Notification, 'permission', { get: () => permission });
     Notification.requestPermission = async () => {
@@ -103,4 +105,27 @@ test('a message from the server becomes a notification', async ({ page, context,
   });
   const shown = () => bon!.evaluate(() => (globalThis as unknown as { shown: unknown[] }).shown);
   await expect.poll(shown).toEqual([['Anna paid €25.00', 'Check your bank.', '/x', 'a']]);
+});
+
+test('another owner does not inherit push consent on the same phone', async ({ page }) => {
+  await phone(page, 'granted');
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('switch').click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('bon:notices'))).toBeTruthy();
+  await page.route('**/api/me', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), draftScope: 'second' } });
+  });
+  await page.evaluate(() => sessionStorage.setItem('granted', '1'));
+  const requests: string[] = [];
+  page.on('request', (req) => {
+    if (req.url().endsWith('/api/notifications') && req.method() === 'PUT')
+      requests.push(req.method());
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await expect(page.getByRole('switch')).not.toBeChecked();
+  expect(requests).toEqual([]);
+  expect(await page.evaluate(() => localStorage.getItem('bon:notices'))).toBeNull();
 });

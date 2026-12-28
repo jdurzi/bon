@@ -16,6 +16,7 @@ import { fail } from '../errors';
 import { claim, payerGroup } from '../schema';
 import { fixExtra, followOwner, hasOwner, startExtra } from './groups';
 import { byId, byToken, groupOf, guestView } from './read';
+import { UNHEARD } from './said';
 
 export type ClaimChange = {
   lineId: string;
@@ -164,6 +165,7 @@ export const setTreat = (id: string, t: { lineId: string; personIds: string[]; o
         );
         db.update(payerGroup)
           .set({
+            ...(amountCents !== g.amountCents ? UNHEARD : {}),
             amountCents,
             state: amountCents <= 0 || g.id === owner.groupId ? 'paid' : 'pending',
           })

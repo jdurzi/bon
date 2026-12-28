@@ -94,7 +94,7 @@ export function GuestPage({ token }: { token: string }) {
           onLeave={() => choose('')}
         />
       ) : (
-        <Pay key="pay" bon={bon} token={token} group={group} />
+        <Pay key={`${group}:${mine.revision}`} bon={bon} token={token} group={group} />
       )}
     </div>
   );
