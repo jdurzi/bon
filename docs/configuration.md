@@ -1,48 +1,54 @@
 # Configuration
 
-Everything is an environment variable. Each one also has a `_FILE` variant for mounted secrets.
+Bon is configured with environment variables. Add `_FILE` to any variable to read its value from a file, for example `OWNER_PASSWORD_FILE=/run/secrets/bon_password`.
 
-| Variable | Default | |
+| Variable | Default | Description |
 | --- | --- | --- |
-| `PUBLIC_URL` | | Required. No path, Bon needs its own (sub)domain |
+| `PUBLIC_URL` | | **Required.** URL of your instance. Subpaths are not supported |
 | `AUTH` | `password` | `password`, `oidc` or `none` |
-| `OWNER_NAME` | | Shown to guests. Optional with `oidc` |
-| `OWNER_PASSWORD` | | For `password`, at least 8 characters |
-| `DEFAULT_LANGUAGE` | `en` | `en` or `nl` |
-| `CURRENCY` | `EUR` | ISO code of a currency with two decimals |
-| `NUMBER_FORMAT` | `auto` | `auto` follows the browser. Or a locale such as `nl-NL` |
-| `PHOTOS` | `on` | `off` disables OCR. PDFs with a text layer still work |
-| `TRUST_PROXY` | private networks | Proxy addresses, or `none` |
-| `AUTH_SECRET` | generated | Session signing key, at least 32 characters |
-| `BANK_KEY` | generated | AES-256 key for saved bank details, 64 hex characters |
+| `OWNER_NAME` | | Your name, shown to guests. **Required** unless you use OIDC |
+| `OWNER_PASSWORD` | | **Required** for `password`. At least 8 characters |
+| `DEFAULT_LANGUAGE` | `en` | `en` or `nl`. Users can switch |
+| `CURRENCY` | `EUR` | ISO 4217 code. Currencies without two decimals, such as JPY, are not supported |
+| `NUMBER_FORMAT` | `auto` | `auto` uses the browser's locale. Set a locale such as `nl-NL` to use one format for everyone |
+| `PHOTOS` | `on` | `off` disables OCR. PDFs that contain text still work |
+| `TRUST_PROXY` | private networks | IP addresses or ranges of your reverse proxy, comma-separated, or `none` |
+| `AUTH_SECRET` | generated | Secret for signing sessions. At least 32 characters |
+| `BANK_KEY` | generated | Key for encrypting bank details. 64 hex characters (`openssl rand -hex 32`) |
 | `PORT` | `3000` | |
 | `LOG_LEVEL` | `info` | |
 
 ## OIDC
 
-| Variable | Default | |
+Set `AUTH=oidc` and create a client with this redirect URI:
+
+```
+https://bon.example.com/api/auth/callback/oidc
+```
+
+| Variable | Default | Description |
 | --- | --- | --- |
-| `OIDC_ISSUER`<br>`OIDC_CLIENT_ID`<br>`OIDC_CLIENT_SECRET` | | Required |
-| `OWNER_EMAILS` | | Required. Comma-separated allowlist, or `*`. Owners only see their own bills |
-| `OIDC_NAME` | | Label on the sign-in button |
-| `OIDC_PROVIDER_ID` | `oidc` | Last segment of the callback |
+| `OIDC_ISSUER` | | **Required.** Issuer URL |
+| `OIDC_CLIENT_ID` | | **Required** |
+| `OIDC_CLIENT_SECRET` | | **Required** |
+| `OWNER_EMAILS` | | **Required.** Email addresses that can sign in, comma-separated, or `*` for all users |
+| `OIDC_NAME` | | Provider name on the sign-in button |
+| `OIDC_PROVIDER_ID` | `oidc` | Last part of the redirect URI |
 
-Redirect URI: `PUBLIC_URL/api/auth/callback/oidc`
+Bon only accepts users with `email_verified: true`. Authentik returns `false` by default since 2025.10, see [their documentation](https://docs.goauthentik.io/add-secure-apps/providers/oauth2/verify-email-address/).
 
-The `email_verified` claim has to be true. Authentik sends false by default.
+If you switch from a password to OIDC, existing bills are assigned to the first address in `OWNER_EMAILS`.
 
-When you switch from `password` to `oidc`, existing bills go to the first address in `OWNER_EMAILS`.
+## No authentication
 
-## AUTH=none
+With `AUTH=none`, anyone who can access Bon can manage all bills. Only use this behind a VPN or an authenticating proxy. If you use a proxy, allow `/b/*`, `/api/b/*` and `/assets/*` without authentication so guest links keep working.
 
-Anyone who can reach Bon can edit every bill, so put your own auth in front. Guests need `/b/*`, `/api/b/*` and `/assets/*`.
+## Security
 
-## Data and keys
+- Guest links contain a random 128-bit token. Anyone with the link can select items for anyone on that bill and see its payment details. Guests cannot confirm payments or access other bills.
+- The IBAN and account holder name are encrypted with AES-256-GCM. The rest of the database is not encrypted.
+- The encryption key is stored in `/data/bank.key`. To keep it separate from the database, use `BANK_KEY_FILE`. If bank details are saved and the key is lost, they cannot be recovered and Bon will not start.
 
-`/data` holds `bon.db`, `secret` (sessions) and `bank.key`. Only the IBAN and account name are encrypted (AES-256-GCM). Keep `BANK_KEY_FILE` outside the volume if you want the key separate from the database.
+## Health check
 
-If you lose the bank key while an IBAN is saved, Bon refuses to start and the details are gone.
-
-## Guest links
-
-The link holds a 128-bit random token and is the only credential. Whoever has it can pick for anyone on that bill and see the payment details, but can't confirm payments or reach other bills.
+`GET /health` returns `200` when Bon and its database are available. The image has a built-in health check.

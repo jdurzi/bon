@@ -5,45 +5,72 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/jdurzi/bon?color=6e1f35" alt="MIT license" /></a>
 </p>
 
-Scan a receipt and split it between two or more people. You send the group one link, and everyone taps what they had and sees what they owe you. Only you need to sign in.
-
-It works for dinner or groceries, and also for something like concert tickets, where all you have is an amount.
+Bon is a self-hosted web app for splitting bills. Scan a receipt, share the link, and everyone selects their own items and pays their share. Guests don't need an account.
 
 <p align="center">
-  <img src="docs/pick.png" width="30%" alt="A guest picks what they had" />
-  <img src="docs/pay.png" width="30%" alt="A guest sees what to pay" />
-  <img src="docs/owner.png" width="30%" alt="The owner sees who has paid" />
+  <img src="docs/pick.png" width="30%" alt="Guest selecting items" />
+  <img src="docs/pay.png" width="30%" alt="Guest paying their share" />
+  <img src="docs/owner.png" width="30%" alt="Owner overview of payments" />
 </p>
 
-Bon uses good old OCR (PP-OCR on ONNX Runtime) on your own server, instead of passing your data through some LLM. Photos are never written to disk. It misreads a line now and then, so check it before you share the link.
+## Features
 
-- Input: photo, scan, PDF, pasted text, typed lines or a single amount
-- Shared items, and couples who pay together
-- Fills in the amount on bunq (euros only) and Revolut links. Tikkie doesn't support that, so guests copy it
-- Shows your IBAN for bank transfers, encrypted at rest
-- Late additions after someone has paid: they pay the difference
-- English and Dutch, any currency with two decimals
+- Add a bill from a photo, scan, PDF or pasted text, enter the items by hand, or split a single amount
+- OCR runs on your own server instead of through an LLM. Photos are not stored
+- Share items between people, or pay as a couple
+- bunq (EUR) and Revolut links open with the amount filled in. With Tikkie and other links, guests copy the amount
+- Optional IBAN for bank transfers, encrypted in the database
+- Password or OIDC sign-in, with separate bills per user when using OIDC
+- English and Dutch
 
-Payments aren't verified. You mark people as paid yourself.
+Bon does not detect payments. You confirm them yourself.
 
-## Run it
+## Installation
 
-```bash
-curl -O https://raw.githubusercontent.com/jdurzi/bon/main/compose.yaml
-# set PUBLIC_URL, OWNER_NAME and OWNER_PASSWORD
-docker compose up -d
+```yaml
+services:
+  bon:
+    image: ghcr.io/jdurzi/bon:1
+    restart: unless-stopped
+    ports:
+      - 127.0.0.1:3000:3000
+    volumes:
+      - data:/data
+    environment:
+      PUBLIC_URL: https://bon.example.com
+      OWNER_NAME: Alex
+      OWNER_PASSWORD: change-this-password
+
+volumes:
+  data:
 ```
 
-Put it behind a reverse proxy that does TLS. All state is in `/data` (SQLite and the generated keys).
+[compose.yaml](compose.yaml) is a more complete example with OIDC and a read-only container. For Kubernetes, use the [Helm chart](charts/bon).
 
-The image is distroless, runs as non-root and supports amd64 and arm64. It idles at about 60 MB of memory and peaks around 700 MB while reading a photo. `PHOTOS=off` disables that.
+- Bon listens on port 3000 over HTTP. Use a reverse proxy for HTTPS.
+- `PUBLIC_URL` must match the address in your browser, otherwise signing in fails with `Invalid origin`.
+- The container runs as UID 1000. If you use a bind mount, make it writable: `chown 1000:1000 ./data`.
+- Memory usage is 50 to 110 MB when idle and about 700 MB while reading a photo. Allow at least 768 MB, or set `PHOTOS=off`.
+- Images are available for amd64 and arm64.
 
-OIDC and the other environment variables are in [docs/configuration.md](docs/configuration.md). There is also a [Helm chart](charts/bon).
+See [Configuration](docs/configuration.md) for all options.
 
-## Development
+## Updating
 
-Node 24, TypeScript, Fastify, SQLite with Drizzle, and React. See [CONTRIBUTING.md](CONTRIBUTING.md).
+```bash
+docker compose pull && docker compose up -d
+```
+
+Database migrations run on startup. Images are tagged with the major version (`1`), minor version (`1.4`), full version and `latest`. To downgrade, restore a backup from before the update.
+
+## Backup
+
+Everything is stored in `/data`: a SQLite database and two generated keys. Stop the container and copy the whole directory. To restore, put it back and start the container.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Built with TypeScript, Fastify, React and SQLite.
 
 ## License
 
-[MIT](LICENSE). The bundled [PP-OCR](https://github.com/PaddlePaddle/PaddleOCR) models are Apache 2.0.
+[MIT](LICENSE). The bundled [PP-OCR](https://github.com/PaddlePaddle/PaddleOCR) models are licensed under Apache 2.0.
