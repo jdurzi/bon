@@ -1,0 +1,143 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
+import type { BonInput, BonView, Me } from '../../shared/api';
+import type { Parsed } from '../../shared/parse-receipt';
+import { tidyLink } from '../../shared/pay-link';
+import { api } from '../api';
+import { go } from '../route';
+import { useFail } from '../toasts';
+import { AmountStep } from './AmountStep';
+import { DeleteDraft } from './DeleteDraft';
+import {
+  addReading,
+  check,
+  type Draft,
+  drafts,
+  fromBon,
+  isBlank,
+  newLine,
+  startDraft,
+} from './draft';
+import { LinesStep } from './LinesStep';
+import { LinkStep } from './LinkStep';
+import { PeopleStep } from './PeopleStep';
+import { SourceStep } from './SourceStep';
+import { usePhotos } from './usePhotos';
+
+/** Making or changing a bon: what it was, who joined, and where to pay. */
+export function Setup({ me, bon }: { me: Me; bon?: BonView }) {
+  const fail = useFail();
+  const client = useQueryClient();
+  const [id, setId] = useState(bon?.id);
+  const [step, setStep] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [draft, setDraft] = useState<Draft>(() => {
+    const fresh = startDraft(me, bon);
+    const kept = bon?.open ? null : drafts.get(bon?.id);
+    return { ...fresh, ...kept, payUrl: kept?.payUrl || fresh.payUrl };
+  });
+  const update = (change: Partial<Draft>) => setDraft((d) => ({ ...d, ...change }));
+  const read = (r: Parsed) => setDraft((d) => addReading(d, r));
+  const photos = usePhotos(read, (e) => {
+    fail(e);
+    // A photo that cannot be read still leaves something to type in.
+    setDraft((d) => (d.lines.length ? d : { ...d, lines: [newLine()] }));
+  });
+
+  /** Shared or deleted: nothing left to keep on this device. */
+  const done = useRef(false);
+  const shared = !!bon?.open;
+  useEffect(() => {
+    const started = draft.title.trim() || draft.lines.some((l) => !isBlank(l));
+    if (shared || done.current) return;
+    if (started) drafts.set(id, draft);
+    else drafts.drop(id);
+  }, [shared, id, draft]);
+
+  const goTo = (n: number) => {
+    setStep(n);
+    scrollTo(0, 0);
+  };
+  const save = async (draft: Draft, publish: boolean) => {
+    const checked = check(draft);
+    setBusy(true);
+    try {
+      const body: BonInput = {
+        title: draft.title.trim(),
+        totalCents: checked.totalCents ?? checked.sum,
+        payUrl: tidyLink(draft.payUrl),
+        publish,
+        people: draft.people,
+        lines: checked.lines,
+      };
+      const saved = await api<BonView>(
+        id ? `/api/bons/${id}` : '/api/bons',
+        id ? 'PUT' : 'POST',
+        body,
+      );
+      drafts.drop(id);
+      setId(saved.id);
+      update(fromBon(saved)); // the server hands out the real ids
+      client.setQueryData(['bon', saved.id], saved);
+      void client.invalidateQueries({ queryKey: ['bons'] });
+      void client.invalidateQueries({ queryKey: ['me'] });
+      if (publish) {
+        done.current = true;
+        drafts.drop(saved.id);
+        go(`/${saved.id}`, true);
+      } else {
+        goTo(step + 1);
+      }
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const remove = async () => {
+    try {
+      if (id) await api(`/api/bons/${id}`, 'DELETE');
+      done.current = true;
+      drafts.drop(id);
+      await client.invalidateQueries({ queryKey: ['bons'] });
+      go('/', true);
+    } catch (e) {
+      fail(e);
+    }
+  };
+
+  if (step === 0 && !draft.lines.length)
+    return (
+      <SourceStep
+        photos={photos}
+        canRead={me.photos}
+        onRead={read}
+        onType={() => update({ lines: [newLine()] })}
+        onAmount={() => update({ lines: [newLine()], simple: true })}
+      />
+    );
+  const checked = check(draft);
+  const next = (change: Partial<Draft> = {}) => {
+    const changed = { ...draft, ...change };
+    update(change);
+    // Guests are looking at a shared bon, so it only changes at the very end.
+    if (shared && step < 2) goTo(step + 1);
+    else void save(changed, step === 2);
+  };
+  const props = {
+    draft,
+    checked,
+    update,
+    busy,
+    onNext: next,
+    footer: !shared && <DeleteDraft onDelete={remove} />,
+  };
+  if (step === 0)
+    return draft.simple ? (
+      <AmountStep {...props} />
+    ) : (
+      <LinesStep {...props} photos={photos} canRead={me.photos} />
+    );
+  if (step === 1) return <PeopleStep {...props} me={me} onBack={() => goTo(0)} />;
+  return <LinkStep {...props} me={me} shared={shared} onBack={() => goTo(checked.adds ? 1 : 0)} />;
+}

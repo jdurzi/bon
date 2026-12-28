@@ -1,0 +1,96 @@
+import { Camera, ClipboardPaste, Euro, Keyboard } from 'lucide-react';
+import { useState } from 'react';
+import { type Parsed, parseText } from '../../shared/parse-receipt';
+import { useCopy } from '../i18n';
+import { Paper, Rule, Sheet } from '../ui';
+import { PhotoButton } from './PhotoButton';
+import { Steps } from './Steps';
+import type { Photos } from './usePhotos';
+
+/** Where the bon comes from: a photo, pasted text, typing, or just an amount. */
+export function SourceStep(props: {
+  photos: Photos;
+  canRead: boolean;
+  onRead: (read: Parsed) => void;
+  onType: () => void;
+  onAmount: () => void;
+}) {
+  const { t } = useCopy();
+  const [pasting, setPasting] = useState(false);
+  const icon = { size: 30, strokeWidth: 1.6, 'aria-hidden': true };
+  return (
+    <Paper>
+      <header className="head">
+        <Steps step={0} />
+        <h1>{t.newBon}</h1>
+      </header>
+      <Rule />
+      {props.photos.reading ? (
+        <p className="lead reading" role="status">
+          {t.reading}
+        </p>
+      ) : (
+        <div className="sources">
+          {props.canRead && (
+            <PhotoButton photos={props.photos}>
+              <Camera {...icon} />
+              {t.photo}
+            </PhotoButton>
+          )}
+          <button type="button" onClick={() => setPasting(true)}>
+            <ClipboardPaste {...icon} />
+            {t.paste}
+          </button>
+          <button type="button" onClick={props.onType}>
+            <Keyboard {...icon} />
+            {t.type}
+          </button>
+          <button type="button" onClick={props.onAmount}>
+            <Euro {...icon} />
+            {t.amount}
+          </button>
+        </div>
+      )}
+      {pasting && (
+        <PasteSheet
+          onClose={() => setPasting(false)}
+          onPaste={(text) => {
+            setPasting(false);
+            props.onRead(parseText(text));
+          }}
+        />
+      )}
+    </Paper>
+  );
+}
+
+function PasteSheet(props: { onClose: () => void; onPaste: (text: string) => void }) {
+  const { t } = useCopy();
+  const [text, setText] = useState('');
+  return (
+    <Sheet title={t.paste} onClose={props.onClose}>
+      <textarea
+        className="field"
+        rows={8}
+        aria-label={t.pasteHere}
+        placeholder={t.pasteHere}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        autoFocus
+      />
+      <div className="row">
+        <button type="button" className="plain" onClick={props.onClose}>
+          {t.cancel}
+        </button>
+        <button
+          type="button"
+          className="primary grow"
+          disabled={!text.trim()}
+          onClick={() => props.onPaste(text)}
+        >
+          {t.read}
+        </button>
+      </div>
+    </Sheet>
+  );
+}

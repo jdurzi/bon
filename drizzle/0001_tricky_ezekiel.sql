@@ -1,0 +1,1 @@
+ALTER TABLE `claim` ADD `treat` integer DEFAULT false NOT NULL;

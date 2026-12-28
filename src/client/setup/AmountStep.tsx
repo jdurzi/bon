@@ -1,0 +1,61 @@
+import { ArrowRight } from 'lucide-react';
+import { useRef } from 'react';
+import { useCopy } from '../i18n';
+import { currency, formatCents } from '../money';
+import { Paper, Rule } from '../ui';
+import { Steps } from './Steps';
+import type { StepProps } from './step';
+
+/** One plain amount for everyone. */
+export function AmountStep({ draft, checked, update, busy, onNext, footer }: StepProps) {
+  const { t } = useCopy();
+  const amount = useRef<HTMLInputElement>(null);
+  const { totalCents } = checked;
+  return (
+    <>
+      <Paper>
+        <header className="head">
+          <Steps step={0} />
+          <input
+            className="title-field"
+            aria-label={t.title}
+            placeholder={t.title}
+            value={draft.title}
+            maxLength={60}
+            autoFocus
+            onChange={(e) => update({ title: e.target.value })}
+            onKeyDown={(e) => e.key === 'Enter' && amount.current?.focus()}
+          />
+        </header>
+        <Rule />
+        <label className="plain-amount">
+          <span className="currency">{currency}</span>
+          <input
+            ref={amount}
+            className="num"
+            inputMode="decimal"
+            aria-label={t.amount}
+            placeholder="0,00"
+            value={draft.total}
+            style={{ width: `${Math.max(4, draft.total.length)}ch` }}
+            onFocus={(e) => e.target.select()}
+            onChange={(e) => update({ total: e.target.value.replace(/[^\d.,]/g, '') })}
+            onBlur={() => totalCents !== null && update({ total: formatCents(totalCents) })}
+          />
+        </label>
+        {footer}
+      </Paper>
+      <div className="bar">
+        <button
+          type="button"
+          className="primary wide"
+          disabled={!draft.title.trim() || !checked.adds || busy}
+          onClick={() => onNext()}
+        >
+          {t.next}
+          <ArrowRight size={20} aria-hidden />
+        </button>
+      </div>
+    </>
+  );
+}

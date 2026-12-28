@@ -1,0 +1,64 @@
+![Bon: split the bill, everyone pays their part](docs/banner.png)
+
+Scan a receipt, share one link, and everyone taps what they had. Bon works out who pays what, to the cent. Your guests need no app and no account.
+
+<p align="center">
+  <img src="docs/pick.png" width="30%" alt="Tap what you had" />
+  <img src="docs/pay.png" width="30%" alt="Pay your part" />
+  <img src="docs/owner.png" width="30%" alt="See who has paid" />
+</p>
+
+- Start from a photo, pasted text, typed lines, or one amount
+- Share items, or pay together as a couple
+- Works with any payment link, and fills in the amount on bunq.me
+- Forgot something after paying? Add it and pay the difference
+- Photos are read on your own server and never stored
+- English and Dutch
+
+## Run it
+
+Edit the address, name and password in [`compose.yaml`](compose.yaml), then:
+
+```bash
+docker compose up -d --build
+```
+
+Put a reverse proxy with https in front. Everything is kept in the `/data` volume. The image has no shell and does not run as root.
+
+## Settings
+
+| Variable | Default | |
+| --- | --- | --- |
+| `PUBLIC_URL` | | The address people open. Required |
+| `AUTH` | `password` | `password`, `oidc`, or `none` |
+| `OWNER_NAME` | | Guests see who they pay. Not used with `oidc` |
+| `OWNER_PASSWORD` | | For `password`; at least 8 characters |
+| `OWNER_EMAILS` | | For `oidc`: who may sign in, comma-separated, or `*` for everyone your provider lets in. Each person sees only their own bills |
+| `OIDC_ISSUER`<br>`OIDC_CLIENT_ID`<br>`OIDC_CLIENT_SECRET` | | From your provider. The callback is `PUBLIC_URL/api/auth/callback/oidc` |
+| `OIDC_NAME` | | Shown on the sign-in button |
+| `DEFAULT_LANGUAGE` | `en` | `en` or `nl`. Everyone can switch |
+| `CURRENCY_SYMBOL` | `€` | |
+| `PHOTOS` | `on` | `off` hides photo reading, which needs about 700 MB of memory while it works. The rest uses about 60 MB |
+| `TRUST_PROXY` | private networks | Addresses of your reverse proxy |
+| `AUTH_SECRET` | made for you | Signs the sessions |
+| `PORT`, `LOG_LEVEL` | `3000`, `info` | |
+
+Add `_FILE` to a name to read it from a file, for Docker secrets.
+
+With `AUTH=none`, everyone who can open Bon can change every bill. Only use it behind a VPN or your own login page.
+
+Anyone with a guest link can pick for anyone on that bill, so share it only with the people on it. Guests cannot confirm payments or see your other bills.
+
+## Development
+
+```bash
+npm install
+npm run models   # only for reading photos
+npm run dev      # http://localhost:5173
+```
+
+`npm run check`, `npm test` and `npm run test:e2e` (after `npm run build`) check everything.
+
+## License
+
+[MIT](LICENSE) © Jordan Durzi. Text recognition by [PP-OCR](https://github.com/PaddlePaddle/PaddleOCR) (Apache 2.0).

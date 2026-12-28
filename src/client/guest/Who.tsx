@@ -1,0 +1,89 @@
+import { ArrowRight, Check } from 'lucide-react';
+import { useState } from 'react';
+import type { BonView } from '../../shared/api';
+import { hasPicks, members, owed, type Person, personState } from '../../shared/split';
+import { api } from '../api';
+import { useCopy } from '../i18n';
+import { useFail } from '../toasts';
+import { Avatar, ink, Paper, Rule } from '../ui';
+
+export function Who({
+  bon,
+  token,
+  onDone,
+}: {
+  bon: BonView;
+  token: string;
+  onDone: (g: string) => void;
+}) {
+  const { t } = useCopy();
+  const fail = useFail();
+  const [on, setOn] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const toggle = (p: Person) => {
+    const partners = p.groupId ? members(bon, p.groupId).map((x) => x.id) : [p.id];
+    setOn((now) =>
+      now.includes(p.id) ? now.filter((x) => x !== p.id) : [...new Set([...now, ...partners])],
+    );
+  };
+  const next = async () => {
+    setBusy(true);
+    try {
+      const { groupId } = await api<{ groupId: string }>(`/api/b/${token}/join`, 'POST', {
+        personIds: on,
+      });
+      // Nothing to pick means straight to paying.
+      if (!hasPicks(bon))
+        await api(`/api/b/${token}/${groupId}/pay`, 'POST', { cents: owed(bon, on) });
+      onDone(groupId);
+    } catch (e) {
+      fail(e);
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <Paper>
+        <header className="head">
+          <h1>{bon.title}</h1>
+        </header>
+        <Rule />
+        <h2 className="lead">{t.who}</h2>
+        <p className="hint">{t.together}</p>
+        <div
+          className="names"
+          data-long={bon.people.some((p) => p.name.split(/[\s-]/).some((w) => w.length > 11))}
+        >
+          {bon.people.map((p) => (
+            <button
+              type="button"
+              key={p.id}
+              className="name"
+              style={ink(p.color)}
+              aria-pressed={on.includes(p.id)}
+              onClick={() => toggle(p)}
+            >
+              {on.includes(p.id) ? (
+                <span className="avatar">
+                  <Check size={20} strokeWidth={3} aria-hidden />
+                </span>
+              ) : (
+                <Avatar p={p} />
+              )}
+              <span className="what">
+                {p.name}
+                {personState(bon, p) !== 'picking' && <small>{t.picked}</small>}
+              </span>
+            </button>
+          ))}
+        </div>
+      </Paper>
+      <div className="bar">
+        <button type="button" className="primary wide" disabled={!on.length || busy} onClick={next}>
+          {t.next}
+          <ArrowRight size={20} />
+        </button>
+      </div>
+    </>
+  );
+}

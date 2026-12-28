@@ -1,0 +1,246 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import helmet from '@fastify/helmet';
+import rateLimit from '@fastify/rate-limit';
+import fastifyStatic from '@fastify/static';
+import { fromNodeHeaders } from 'better-auth/node';
+import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
+import { z } from 'zod';
+import {
+  bonInput,
+  claimInput,
+  giveInput,
+  joinInput,
+  type Me,
+  payInput,
+  payUrlInput,
+  type SignInInfo,
+  stateInput,
+  topUpInput,
+  treatInput,
+} from '../shared/api';
+import { parseBest } from '../shared/parse-receipt';
+import { auth, currentOwner } from './auth';
+import * as bons from './bons';
+import { config } from './config';
+import { sqlite } from './db';
+import { fail } from './errors';
+import { readPhoto } from './ocr';
+
+const { origin, signIn } = config;
+
+export const app = Fastify({
+  logger: {
+    level: config.logLevel,
+    // Guest links are secrets: keep them, and cookies, out of the logs.
+    serializers: {
+      req: (req) => ({ method: req.method, route: req.routeOptions?.url ?? 'page', ip: req.ip }),
+    },
+  },
+  bodyLimit: 131_072,
+  trustProxy: config.trustProxy,
+});
+
+await app.register(helmet, {
+  referrerPolicy: { policy: 'no-referrer' },
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'"],
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      imgSrc: ["'self'", 'data:', 'blob:'],
+      fontSrc: ["'self'", 'data:'],
+      connectSrc: ["'self'"],
+      objectSrc: ["'none'"],
+      frameAncestors: ["'none'"],
+      formAction: ["'self'"],
+      upgradeInsecureRequests: origin.startsWith('https:') ? [] : null,
+    },
+  },
+});
+/** Asks the router, not the address: "/%61pi/" reaches the same routes as "/api/". */
+const isApi = (req: FastifyRequest, under = '/api/') => !!req.routeOptions.url?.startsWith(under);
+
+// A whole family can share one address, and every open page asks again every 3 seconds.
+await app.register(rateLimit, {
+  max: 900,
+  timeWindow: 60_000,
+  allowList: (req) => !isApi(req),
+});
+
+app.setErrorHandler((error, req, reply) => {
+  if (error instanceof z.ZodError) return reply.code(400).send({ error: 'bad' });
+  const e = error as { statusCode?: number; message: string; code?: string };
+  const status = e.statusCode ?? 500;
+  if (status >= 500 && status !== 503) req.log.error(error);
+  if (status === 429) return reply.code(429).send({ error: 'rate' });
+  const known = /^[a-z]+$/.test(e.code ?? '');
+  return reply.code(status).send({ error: known ? e.code : status < 500 ? 'bad' : 'server' });
+});
+
+// Writes must come from the app itself (better-auth checks its own routes).
+app.addHook('onRequest', async (req, reply) => {
+  reply.header('X-Robots-Tag', 'noindex, nofollow');
+  if (!isApi(req)) return;
+  reply.header('Cache-Control', 'private, no-store');
+  if (req.method !== 'GET' && !isApi(req, '/api/auth/') && req.headers.origin !== origin)
+    throw Object.assign(new Error('origin'), { statusCode: 403 });
+});
+
+app.get('/health', () => {
+  sqlite.prepare('SELECT 1').get();
+  return { status: 'ok' };
+});
+
+app.get('/api/sign-in', (): SignInInfo => {
+  if (signIn.method === 'oidc')
+    return { method: 'oidc', provider: signIn.providerId, name: signIn.name };
+  return signIn.method === 'password'
+    ? { method: 'password', email: signIn.owner.email }
+    : { method: 'none' };
+});
+app.route({
+  method: ['GET', 'POST'],
+  url: '/api/auth/*',
+  handler: async (req, reply) => {
+    const headers = fromNodeHeaders(req.headers);
+    headers.set('x-forwarded-for', req.ip); // its rate limit counts per address
+    const response = await auth.handler(
+      new Request(new URL(req.url, origin), {
+        method: req.method,
+        headers,
+        ...(req.method === 'GET' ? {} : { body: JSON.stringify(req.body ?? {}) }),
+      }),
+    );
+    reply.code(response.status);
+    response.headers.forEach((value, key) => {
+      if (key !== 'set-cookie') reply.header(key, value);
+    });
+    const cookies = response.headers.getSetCookie();
+    if (cookies.length) reply.header('set-cookie', cookies);
+    return reply.send(await response.text());
+  },
+});
+
+type Params = { Params: { id: string; token: string; group: string } };
+declare module 'fastify' {
+  interface FastifyRequest {
+    owner: bons.Owner;
+  }
+}
+const owner = (req: FastifyRequest) => currentOwner(fromNodeHeaders(req.headers));
+
+// Owner routes: everything in this scope needs a signed-in owner, and :id must be their own bon.
+await app.register(async (scope) => {
+  scope.decorateRequest('owner', null as unknown as bons.Owner);
+  scope.addHook('onRequest', async (req) => {
+    const who = await owner(req);
+    if (!who) throw fail('auth');
+    req.owner = who;
+    const { id } = req.params as { id?: string };
+    if (id !== undefined && !bons.isMine(id, who.email)) throw fail('gone');
+  });
+  scope.addContentTypeParser(
+    'image/jpeg',
+    { parseAs: 'buffer', bodyLimit: 8_388_608 },
+    (_req, body, done) => done(null, body),
+  );
+
+  const me = (o: bons.Owner): Me => ({
+    name: o.name,
+    payUrl: bons.defaultPayUrl(o.email),
+    photos: config.photos,
+    canSignOut: signIn.method !== 'none',
+  });
+  scope.get('/api/me', async (req) => me(req.owner));
+  scope.put('/api/me', async (req) => {
+    bons.setDefaultPayUrl(
+      req.owner.email,
+      z.object({ payUrl: payUrlInput }).parse(req.body).payUrl,
+    );
+    return me(req.owner);
+  });
+  scope.get<{ Params: { bon: string } }>('/api/mine/:bon', async (req) => ({
+    mine: bons.isMine(req.params.bon, req.owner.email),
+  }));
+  scope.get('/api/names', async (req) => bons.knownNames(req.owner.email));
+  scope.get('/api/bons', async (req) => bons.list(req.owner.email));
+  scope.post('/api/bons', (req) =>
+    Promise.resolve(bons.save(null, bonInput.parse(req.body), req.owner)),
+  );
+  scope.post('/api/ocr', { bodyLimit: 8_388_608 }, async (req) => {
+    if (!config.photos || !Buffer.isBuffer(req.body)) throw fail('photo');
+    return parseBest(await readPhoto(req.body));
+  });
+  scope.get<Params>('/api/bons/:id', async (req) => bons.byId(req.params.id));
+  scope.put<Params>('/api/bons/:id', async (req) =>
+    bons.save(req.params.id, bonInput.parse(req.body), req.owner),
+  );
+  scope.delete<Params>('/api/bons/:id', async (req) => {
+    bons.remove(req.params.id);
+    return { ok: true };
+  });
+  scope.put<Params>('/api/bons/:id/pay-url', async (req) =>
+    bons.setPayUrl(
+      req.params.id,
+      z.object({ payUrl: payUrlInput }).parse(req.body).payUrl,
+      req.owner.email,
+    ),
+  );
+  scope.post<Params>('/api/bons/:id/claim', async (req) =>
+    bons.ownerClaim(req.params.id, claimInput.parse(req.body)),
+  );
+  scope.post<Params>('/api/bons/:id/give', async (req) =>
+    bons.give(req.params.id, giveInput.parse(req.body)),
+  );
+  scope.post<Params>('/api/bons/:id/treat', async (req) =>
+    bons.setTreat(req.params.id, treatInput.parse(req.body)),
+  );
+  scope.post<Params>('/api/bons/:id/groups/:group/state', async (req) =>
+    bons.setState(req.params.id, req.params.group, stateInput.parse(req.body)),
+  );
+});
+
+// Guest routes: whoever has the link.
+app.get<Params & { Querystring: { group?: string } }>('/api/b/:token', async (req) =>
+  bons.guestView(bons.byToken(req.params.token), req.query.group),
+);
+app.post<Params>('/api/b/:token/join', async (req) => {
+  const who = await owner(req);
+  return bons.join(req.params.token, joinInput.parse(req.body).personIds, who?.email);
+});
+app.post<Params>('/api/b/:token/:group/claim', async (req) =>
+  bons.guestClaim(req.params.token, req.params.group, claimInput.parse(req.body)),
+);
+app.post<Params>('/api/b/:token/:group/pay', async (req) =>
+  bons.pay(req.params.token, req.params.group, payInput.parse(req.body).cents),
+);
+app.post<Params>('/api/b/:token/:group/top-up', async (req) =>
+  bons.topUp(req.params.token, req.params.group, topUpInput.parse(req.body).picks),
+);
+app.post<Params>('/api/b/:token/:group/reopen', async (req) =>
+  bons.guestReopen(req.params.token, req.params.group),
+);
+
+const web = resolve(process.env.WEB_DIR ?? './dist/web');
+if (existsSync(web)) {
+  // Everyone starts in this language and can switch; the preview of a shared link follows it too.
+  const texts = { en: 'Tap what you had.', nl: 'Tik aan wat je had.' };
+  const symbol = config.currency.replace(/[&"<>]/g, '');
+  const page = readFileSync(resolve(web, 'index.html'), 'utf8')
+    .replace('<html lang="en">', `<html lang="${config.language}" data-currency="${symbol}">`)
+    .replace(texts.en, texts[config.language]);
+  const sendPage = (_req: FastifyRequest, reply: FastifyReply) =>
+    reply.type('text/html; charset=utf-8').header('Cache-Control', 'no-cache').send(page);
+  app.get('/', sendPage);
+  app.get('/index.html', sendPage);
+  await app.register(fastifyStatic, {
+    root: web,
+    wildcard: false,
+    index: false,
+    globIgnore: ['index.html'],
+  });
+  app.setNotFoundHandler((req, reply) =>
+    req.url.startsWith('/api/') ? reply.code(404).send({ error: 'gone' }) : sendPage(req, reply),
+  );
+}

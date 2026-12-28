@@ -1,0 +1,143 @@
+import { and, asc, desc, eq } from 'drizzle-orm';
+import type { BonSummary, BonView } from '../../shared/api';
+import { finished, personState } from '../../shared/split';
+import { db } from '../db';
+import { fail } from '../errors';
+import { claim, line, payerGroup, person, receipt } from '../schema';
+
+export type Row = typeof receipt.$inferSelect;
+
+export function load(r: Row): BonView {
+  const lines = db
+    .select()
+    .from(line)
+    .where(eq(line.receiptId, r.id))
+    .orderBy(asc(line.position))
+    .all();
+  return {
+    id: r.id,
+    title: r.title,
+    totalCents: r.totalCents,
+    open: r.open,
+    payUrl: r.payUrl,
+    ownerName: r.ownerName,
+    token: r.token,
+    lines: lines.map((l) => ({
+      id: l.id,
+      name: l.name,
+      qty: l.qty,
+      cents: l.cents,
+      table: l.forTable,
+    })),
+    people: db
+      .select({
+        id: person.id,
+        name: person.name,
+        color: person.color,
+        owner: person.owner,
+        groupId: person.groupId,
+      })
+      .from(person)
+      .where(eq(person.receiptId, r.id))
+      .orderBy(asc(person.position))
+      .all(),
+    groups: db
+      .select({
+        id: payerGroup.id,
+        state: payerGroup.state,
+        amountCents: payerGroup.amountCents,
+        paidCents: payerGroup.paidCents,
+      })
+      .from(payerGroup)
+      .where(eq(payerGroup.receiptId, r.id))
+      .all(),
+    claims: db
+      .select({
+        lineId: claim.lineId,
+        slot: claim.slot,
+        personId: claim.personId,
+        treat: claim.treat,
+        extra: claim.extra,
+      })
+      .from(claim)
+      .innerJoin(line, eq(line.id, claim.lineId))
+      .where(eq(line.receiptId, r.id))
+      .all(),
+  };
+}
+
+export type Owner = { email: string; name: string };
+
+/** Every owner route with a bon id passes here first; someone else's bon looks like none at all. */
+export const isMine = (id: string, email: string) =>
+  !!db
+    .select({ id: receipt.id })
+    .from(receipt)
+    .where(and(eq(receipt.id, id), eq(receipt.ownerEmail, email)))
+    .get();
+
+export function byId(id: string): BonView {
+  const r = db.select().from(receipt).where(eq(receipt.id, id)).get();
+  if (!r) throw fail('gone');
+  return load(r);
+}
+
+/** The bon behind a guest link, once it is shared. Send it to a guest through guestView. */
+export function byToken(token: string): BonView {
+  const r = db
+    .select()
+    .from(receipt)
+    .where(and(eq(receipt.token, token), eq(receipt.open, true)))
+    .get();
+  if (!r) throw fail('gone');
+  return load(r);
+}
+
+/** What a guest may see: never the token, and the payment link only once their amount is fixed. */
+export function guestView(b: BonView, groupId?: string): BonView {
+  const { token: _token, ...rest } = b;
+  const mine = b.groups.find((g) => g.id === groupId);
+  return { ...rest, payUrl: mine && mine.state !== 'picking' ? b.payUrl : '' };
+}
+
+export const groupOf = (b: BonView, groupId: string) => {
+  const g = b.groups.find((x) => x.id === groupId);
+  if (!g) throw fail('gone');
+  return g;
+};
+
+export function list(email: string): BonSummary[] {
+  return db
+    .select()
+    .from(receipt)
+    .where(eq(receipt.ownerEmail, email))
+    .orderBy(desc(receipt.createdAt))
+    .all()
+    .map((r) => {
+      const b = load(r);
+      const states = b.people.map((p) => personState(b, p));
+      return {
+        id: r.id,
+        title: r.title,
+        totalCents: r.totalCents,
+        open: r.open,
+        createdAt: r.createdAt,
+        paid: states.filter((s) => s === 'paid').length,
+        pending: states.filter((s) => s === 'pending').length,
+        people: b.people.length,
+        finished: finished(b),
+      };
+    });
+}
+
+/** Names from earlier bons, most recent first. */
+export function knownNames(email: string): string[] {
+  const rows = db
+    .select({ name: person.name })
+    .from(person)
+    .innerJoin(receipt, eq(receipt.id, person.receiptId))
+    .where(and(eq(person.owner, false), eq(receipt.ownerEmail, email)))
+    .orderBy(desc(receipt.createdAt), asc(person.position))
+    .all();
+  return [...new Set(rows.map((r) => r.name))].slice(0, 20);
+}

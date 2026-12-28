@@ -1,0 +1,99 @@
+// Every setting, read once. The README and .env.example describe them.
+import { randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+
+const production = process.env.NODE_ENV === 'production';
+
+/** A setting, or the contents of the file in NAME_FILE, for Docker secrets. */
+function read(name: string): string | undefined {
+  const file = process.env[`${name}_FILE`];
+  const value = file ? readFileSync(file, 'utf8') : process.env[name];
+  return value?.trim() || undefined;
+}
+function required(name: string, why: string): string {
+  const value = read(name);
+  if (!value) throw new Error(`${name} is not set: ${why}`);
+  return value;
+}
+function choice<T extends string>(name: string, options: readonly T[], standard: T): T {
+  const value = (read(name) ?? standard) as T;
+  if (!options.includes(value)) throw new Error(`${name} must be one of: ${options.join(', ')}`);
+  return value;
+}
+const list = (value = '') =>
+  value
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+const database = resolve(read('DATABASE_PATH') ?? './data/bon.db');
+mkdirSync(dirname(database), { recursive: true });
+
+/** Signs the sessions. Made on the first start and kept next to the database, unless it is set. */
+function secret(): string {
+  const set = read('AUTH_SECRET');
+  if (set && set.length < 32) throw new Error('AUTH_SECRET must be at least 32 characters');
+  if (set) return set;
+  const file = join(dirname(database), 'secret');
+  if (!existsSync(file))
+    writeFileSync(file, randomBytes(32).toString('hex'), { mode: 0o600, flag: 'wx' });
+  return readFileSync(file, 'utf8');
+}
+
+const emails = list(read('OWNER_EMAILS')).map((e) => e.toLowerCase());
+
+/** One owner, without a sign-in provider. Their bills stay theirs if a provider is added later. */
+const single = () => ({
+  email: emails[0] ?? 'owner@bon.local',
+  name: production
+    ? required('OWNER_NAME', 'guests see who they pay')
+    : (read('OWNER_NAME') ?? 'Alex'),
+});
+
+function signIn() {
+  const guess = read('OIDC_CLIENT_ID')
+    ? 'oidc'
+    : production || read('OWNER_PASSWORD')
+      ? 'password'
+      : 'none';
+  const method = choice('AUTH', ['password', 'oidc', 'none'], guess);
+  if (method === 'none') return { method, owner: single() };
+  if (method === 'password') {
+    const why = 'choose one, or set the OIDC settings, or AUTH=none';
+    const password = required('OWNER_PASSWORD', why);
+    if (password.length < 8) throw new Error('OWNER_PASSWORD must be at least 8 characters');
+    return { method, owner: single(), password };
+  }
+  return {
+    method,
+    emails: list(
+      required('OWNER_EMAILS', 'who may sign in, or * for everyone your provider lets in'),
+    ).map((e) => e.toLowerCase()),
+    issuer: required('OIDC_ISSUER', 'the address of your provider').replace(/\/$/, ''),
+    clientId: required('OIDC_CLIENT_ID', 'from your provider'),
+    clientSecret: required('OIDC_CLIENT_SECRET', 'from your provider'),
+    /** On the sign-in button. */
+    name: read('OIDC_NAME'),
+    /** Part of the callback address and stored with each account, so it cannot change later. */
+    providerId: read('OIDC_PROVIDER_ID') ?? 'oidc',
+  };
+}
+
+const url = production
+  ? required('PUBLIC_URL', 'the address people open')
+  : (read('PUBLIC_URL') ?? 'http://localhost:5173');
+
+export const config = {
+  origin: new URL(url).origin,
+  port: Number(read('PORT') ?? 3000),
+  host: read('HOST') ?? (production ? '0.0.0.0' : '127.0.0.1'),
+  trustProxy: list(read('TRUST_PROXY') ?? 'loopback, uniquelocal'),
+  logLevel: read('LOG_LEVEL') ?? 'info',
+  database,
+  secret: secret(),
+  signIn: signIn(),
+  language: choice('DEFAULT_LANGUAGE', ['en', 'nl'], 'en'),
+  currency: read('CURRENCY_SYMBOL') ?? '€',
+  photos: choice('PHOTOS', ['on', 'off'], 'on') === 'on',
+};
