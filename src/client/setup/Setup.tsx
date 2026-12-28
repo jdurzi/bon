@@ -5,7 +5,7 @@ import type { Parsed } from '../../shared/parse-receipt';
 import { isOnce, suits, type Way } from '../../shared/ways';
 import { api } from '../api';
 import { useShare } from '../owner/useShare';
-import { go } from '../route';
+import { back } from '../route';
 import { useFail } from '../toasts';
 import { AmountStep } from './AmountStep';
 import { DeleteDraft } from './DeleteDraft';
@@ -92,7 +92,7 @@ export function Setup({ me, bon }: { me: Me; bon?: BonView }) {
       if (publish) {
         done.current = true;
         drafts.drop(saved.id);
-        go(`/${saved.id}`, true);
+        back(`/${saved.id}`);
         if (!shared) void share(saved);
       } else {
         goTo(step + 1);
@@ -109,7 +109,7 @@ export function Setup({ me, bon }: { me: Me; bon?: BonView }) {
       done.current = true;
       drafts.drop(id);
       await client.invalidateQueries({ queryKey: ['bons'] });
-      go('/', true);
+      back('/');
     } catch (e) {
       fail(e);
     }

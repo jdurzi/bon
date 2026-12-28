@@ -43,6 +43,8 @@ button {
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
 }
 button:disabled {
   cursor: default;
@@ -59,6 +61,9 @@ textarea {
   outline: 3px solid #1f63c4;
   outline-offset: 2px;
   border-radius: 6px;
+}
+.sheet:focus-visible {
+  outline: none;
 }
 .on-table:focus-visible,
 .bar :focus-visible {
@@ -1126,6 +1131,31 @@ main:focus {
 }
 .account > p:empty {
   display: none;
+}
+.install {
+  width: min(100%, 440px);
+  margin: 20px auto 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #fff;
+}
+.install > button:first-child {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  text-align: left;
+}
+.install img {
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px #fff3;
+}
+.install-steps li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 52px;
 }
 .currency-picker {
   position: relative;

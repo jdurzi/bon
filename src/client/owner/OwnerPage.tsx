@@ -5,7 +5,7 @@ import type { BonView, Me } from '../../shared/api';
 import { ApiError, api } from '../api';
 import { POLL } from '../cache';
 import { useCopy } from '../i18n';
-import { go } from '../route';
+import { back } from '../route';
 import { Setup } from '../setup/Setup';
 import { storage } from '../storage';
 import { LangButton, LoadError } from '../ui';
@@ -13,6 +13,9 @@ import { BonList } from './BonList';
 import { Manage } from './Manage';
 import { SignIn } from './SignIn';
 import { SettingsSheet } from './settings';
+
+// Without https there is none, and Bon works the same.
+navigator.serviceWorker?.register('/sw.js').catch(() => {});
 
 export function OwnerPage({ path }: { path: string }) {
   const { t } = useCopy();
@@ -39,7 +42,7 @@ export function OwnerPage({ path }: { path: string }) {
   const setup = id === 'new' || sub === 'edit';
   const close = () => {
     const shared = sub === 'edit' && client.getQueryData<BonView>(['bon', id])?.open;
-    go(shared ? `/${id}` : '/');
+    back(shared ? `/${id}` : '/');
   };
   return (
     <div className="table">

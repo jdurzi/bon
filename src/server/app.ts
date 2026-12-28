@@ -29,6 +29,8 @@ import * as bons from './bons';
 import { config } from './config';
 import { sqlite } from './db';
 import { fail } from './errors';
+import { launchScreen, screenSize } from './launch-screen';
+import { manifest } from './manifest';
 import { readPhoto } from './ocr';
 
 const { origin, signIn } = config;
@@ -232,15 +234,36 @@ if (existsSync(web)) {
       `<html lang="${config.language}" data-currency="${config.currency}" data-numbers="${config.numbers}">`,
     )
     .replace(texts.en, texts[config.language]);
-  const sendPage = (_req: FastifyRequest, reply: FastifyReply) =>
-    reply.type('text/html; charset=utf-8').header('Cache-Control', 'no-cache').send(page);
+  // Installing starts at the owner's page. A guest who keeps a link should get that link.
+  const guestPage = page.replace(/<link rel="manifest"[^>]*>/, '');
+  const sendPage = (req: FastifyRequest, reply: FastifyReply) =>
+    reply
+      .type('text/html; charset=utf-8')
+      .header('Cache-Control', 'no-cache')
+      .send(req.url.startsWith('/b/') ? guestPage : page);
   app.get('/', sendPage);
   app.get('/index.html', sendPage);
+  app.get('/manifest.webmanifest', (_req, reply) =>
+    reply.type('application/manifest+json').header('Cache-Control', 'no-cache').send(manifest),
+  );
+  app.get('/launch/:width/:height', {
+    config: { rateLimit: { max: 10, timeWindow: 60_000, allowList: [] } },
+    handler: async (req, reply) =>
+      reply
+        .type('image/png')
+        .header('Cache-Control', 'public, max-age=86400')
+        .send(await launchScreen(resolve(web, 'mark.svg'), screenSize.parse(req.params))),
+  });
   await app.register(fastifyStatic, {
     root: web,
     wildcard: false,
     index: false,
     globIgnore: ['index.html'],
+    // The names in here change with the contents.
+    setHeaders: (reply, path) => {
+      if (path.startsWith(resolve(web, 'assets')))
+        reply.header('Cache-Control', 'public, max-age=31536000, immutable');
+    },
   });
   app.setNotFoundHandler((req, reply) =>
     req.url.startsWith('/api/') ? reply.code(404).send({ error: 'gone' }) : sendPage(req, reply),

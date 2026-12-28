@@ -6,6 +6,7 @@ import { useCopy } from '../i18n';
 import { formatCents, money } from '../money';
 import { go } from '../route';
 import { LoadError, Paper, Rule } from '../ui';
+import { InstallHint } from './InstallHint';
 
 export function BonList() {
   const { t, lang } = useCopy();
@@ -52,6 +53,7 @@ export function BonList() {
           ))}
         </ul>
       </Paper>
+      {q.data.length > 0 && <InstallHint />}
       <div className="bar">
         <button type="button" className="primary wide" onClick={() => go('/new')}>
           <Plus size={20} />

@@ -18,7 +18,7 @@ import { hadBy } from '../BillLines';
 import { putBon } from '../cache';
 import { useCopy } from '../i18n';
 import { formatCents } from '../money';
-import { go } from '../route';
+import { back, go } from '../route';
 import { useFail, useToast } from '../toasts';
 import { Avatars, DeleteSheet, names, Paper, Rule, Section, Stamp } from '../ui';
 import { AssignSheet } from './AssignSheet';
@@ -55,7 +55,7 @@ export function Manage({ bon, me }: { bon: BonView; me: Me }) {
     try {
       await api(`/api/bons/${bon.id}`, 'DELETE');
       await client.invalidateQueries({ queryKey: ['bons'] });
-      go('/', true);
+      back('/');
     } catch (e) {
       fail(e);
     }
