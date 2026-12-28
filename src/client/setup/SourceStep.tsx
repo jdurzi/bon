@@ -1,4 +1,4 @@
-import { Camera, ClipboardPaste, Euro, Keyboard } from 'lucide-react';
+import { Camera, ClipboardPaste, Euro, FileImage, Keyboard } from 'lucide-react';
 import { useState } from 'react';
 import { type Parsed, parseText } from '../../shared/parse-receipt';
 import { useCopy } from '../i18n';
@@ -6,6 +6,9 @@ import { Paper, Rule, Sheet } from '../ui';
 import { PhotoButton } from './PhotoButton';
 import { Steps } from './Steps';
 import type { Photos } from './usePhotos';
+
+/** Phones and tablets; on a computer the camera button would only open the same file window. */
+const hasCamera = matchMedia('(pointer: coarse)').matches;
 
 /** Where the bon comes from: a photo, pasted text, typing, or just an amount. */
 export function SourceStep(props: {
@@ -31,12 +34,16 @@ export function SourceStep(props: {
         </p>
       ) : (
         <div className="sources">
-          {props.canRead && (
-            <PhotoButton photos={props.photos}>
+          {props.canRead && hasCamera && (
+            <PhotoButton photos={props.photos} canRead camera className="wide">
               <Camera {...icon} />
-              {t.photo}
+              {t.takePhoto}
             </PhotoButton>
           )}
+          <PhotoButton photos={props.photos} canRead={props.canRead}>
+            <FileImage {...icon} />
+            {props.canRead ? t.photoOrPdf : 'PDF'}
+          </PhotoButton>
           <button type="button" onClick={() => setPasting(true)}>
             <ClipboardPaste {...icon} />
             {t.paste}

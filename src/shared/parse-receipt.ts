@@ -202,13 +202,15 @@ export const parseText = (text: string) =>
   parseRows(text.split(/\r?\n/).map((r) => r.replace(/\t/g, '  ')));
 export const parseWords = (words: Word[]) => parseRows(wordsToRows(words));
 
+/** Whether the lines come to the total: then it has been read right. */
+export const addsUp = (p: Parsed) =>
+  p.totalCents !== null && p.lines.reduce((n, l) => n + l.cents, 0) === p.totalCents;
+
 /** The best of several readings of one photo: one that adds up, otherwise the one with most lines. */
 export function parseBest(readings: Word[][]): Parsed {
   const all = readings.map(parseWords);
-  const adds = (p: Parsed) =>
-    p.totalCents !== null && p.lines.reduce((n, l) => n + l.cents, 0) === p.totalCents;
   return (
-    all.find(adds) ??
+    all.find(addsUp) ??
     all.sort((a, b) => b.lines.length - a.lines.length)[0] ?? {
       title: '',
       lines: [],

@@ -40,7 +40,7 @@ export function Setup({ me, bon }: { me: Me; bon?: BonView }) {
   });
   const update = (change: Partial<Draft>) => setDraft((d) => ({ ...d, ...change }));
   const read = (r: Parsed) => setDraft((d) => addReading(d, r));
-  const photos = usePhotos(read, (e) => {
+  const photos = usePhotos(me.photos, read, (e) => {
     fail(e);
     // A photo that cannot be read still leaves something to type in.
     setDraft((d) => (d.lines.length ? d : { ...d, lines: [newLine()] }));
