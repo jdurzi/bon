@@ -177,3 +177,27 @@ test('an IBAN next to the link, with everything ready to copy', async ({ page })
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('NL91ABNA0417164300');
   await expect(button(page, /Description: Anna - Dinner/)).toBeVisible();
 });
+
+test('what someone else picks appears by itself, also after your own taps', async ({
+  page,
+  browser,
+}) => {
+  const link = await makeBon(
+    page,
+    async () => {
+      await button(page, 'Paste').click();
+      await page
+        .getByLabel('Paste the receipt text')
+        .fill('Bistro\n1 Wine 30,00\n1 Soup 8,00\nTotal 38,00');
+      await button(page, 'Read receipt').click();
+    },
+    ['Anna', 'Bram'],
+    'bunq.me/example',
+  );
+  const anna = await openAs(browser, link, 'Anna');
+  await button(anna, /^Wine/).click();
+  await expect(anna.getByText('30.00', { exact: true }).last()).toBeVisible();
+  const bram = await openAs(browser, link, 'Bram');
+  await button(bram, /^Wine/).click();
+  await expect(button(anna, /Wine.*Bram/)).toContainText('15.00', { timeout: 6000 });
+});

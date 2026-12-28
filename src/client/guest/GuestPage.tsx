@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { BonView } from '../../shared/api';
@@ -18,10 +18,15 @@ export function GuestPage({ token }: { token: string }) {
   const [group, setGroup] = useState(() => storage.get(token) ?? '');
   /** Taps the server has not answered yet. A poll in between would undo them on screen. */
   const waiting = useRef(0);
+  const client = useQueryClient();
+  const key = ['b', token, group];
   const q = useQuery({
-    queryKey: ['b', token, group],
-    queryFn: () => api<BonView>(`/api/b/${token}?group=${group}`),
-    refetchInterval: () => (waiting.current ? false : POLL),
+    queryKey: key,
+    queryFn: () => {
+      const now = waiting.current && client.getQueryData<BonView>(key);
+      return now || api<BonView>(`/api/b/${token}?group=${group}`);
+    },
+    refetchInterval: POLL,
     placeholderData: (old) => old,
   });
   const bonId = q.data?.id;
