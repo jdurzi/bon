@@ -1,8 +1,8 @@
 import type { BonView } from '../../shared/api';
 import { hasPicks } from '../../shared/split';
+import { copyText } from '../copy';
 import { useCopy } from '../i18n';
 import { useToast } from '../toasts';
-import { copyText } from '../ui';
 
 export const guestLink = (bon: BonView) => `${location.origin}/b/${bon.token}`;
 

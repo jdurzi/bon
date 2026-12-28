@@ -5,7 +5,8 @@ import { type GroupState, hasPicks, lineShare, treated } from '../../shared/spli
 import { Cost, hadBy, ItemList, type OnTreat, PaidBefore, TreatList } from '../BillLines';
 import { useCopy } from '../i18n';
 import { formatCents, money } from '../money';
-import { names, Sheet } from '../ui';
+import { Sheet } from '../Sheet';
+import { names } from '../ui';
 import type { Payer } from './payers';
 
 /** Everything about one payer: what they had, what they owe, and every step forward or back in words. */
@@ -65,15 +66,6 @@ export function PersonSheet({
         <span>{before !== null ? t.extra : t.total}</span>
         <span className="num">{formatCents(cents)}</span>
       </div>
-      {state === 'pending' && (
-        <>
-          <p className="note">{t.inBank(money(cents, bon.currency))}</p>
-          <button type="button" className="primary wide" onClick={() => onMove('paid')}>
-            <Check size={20} strokeWidth={2.5} aria-hidden />
-            {t.received}
-          </button>
-        </>
-      )}
       <div className="undo">
         {state !== 'paid' && !isOwner && (
           <button type="button" className="plain" onClick={() => onRemind(reminder)}>
@@ -99,9 +91,22 @@ export function PersonSheet({
             {back}
           </button>
         )}
-        <button type="button" className="plain" onClick={onClose}>
+      </div>
+      {state === 'pending' && <p className="ask">{t.inBank(money(cents, bon.currency))}</p>}
+      <div className="row">
+        <button
+          type="button"
+          className={state === 'pending' ? 'plain' : 'plain grow'}
+          onClick={onClose}
+        >
           {t.close}
         </button>
+        {state === 'pending' && (
+          <button type="button" className="primary grow" onClick={() => onMove('paid')}>
+            <Check size={20} strokeWidth={2.5} aria-hidden />
+            {t.received}
+          </button>
+        )}
       </div>
     </Sheet>
   );

@@ -11,7 +11,7 @@ export function DeleteDraft({ onDelete }: { onDelete: () => Promise<void> }) {
     <>
       <Rule />
       <div className="after erase">
-        <button type="button" className="plain warn" onClick={() => setAsking(true)}>
+        <button type="button" className="plain faint" onClick={() => setAsking(true)}>
           <Trash2 size={18} aria-hidden />
           {t.del}
         </button>

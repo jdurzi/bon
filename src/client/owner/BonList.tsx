@@ -20,7 +20,12 @@ export function BonList() {
           <h1>{t.bons}</h1>
         </header>
         <Rule />
-        {!q.data.length && <p className="lead">{t.none}</p>}
+        {!q.data.length && (
+          <>
+            <p className="lead">{t.none}</p>
+            <p className="hint">{t.noneYet}</p>
+          </>
+        )}
         <ul className="lines">
           {q.data.map((b) => (
             <li key={b.id}>

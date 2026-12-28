@@ -6,6 +6,7 @@ import { Paper, Rule } from '../ui';
 import { CurrencyPicker } from './CurrencyPicker';
 import { Steps } from './Steps';
 import type { StepProps } from './step';
+import { TitleField } from './TitleField';
 
 /** One plain amount for everyone. */
 export function AmountStep(props: StepProps) {
@@ -18,15 +19,11 @@ export function AmountStep(props: StepProps) {
       <Paper>
         <header className="head">
           <Steps step={0} count={props.steps} />
-          <input
-            className="title-field"
-            aria-label={t.title}
-            placeholder={t.title}
+          <TitleField
             value={draft.title}
-            maxLength={60}
+            onChange={(title) => update({ title })}
+            onEnter={() => amount.current?.focus()}
             autoFocus
-            onChange={(e) => update({ title: e.target.value })}
-            onKeyDown={(e) => e.key === 'Enter' && amount.current?.focus()}
           />
         </header>
         <Rule />
@@ -46,6 +43,7 @@ export function AmountStep(props: StepProps) {
             ref={amount}
             className="num"
             inputMode="decimal"
+            enterKeyHint="done"
             aria-label={t.amount}
             placeholder={formatCents(0)}
             value={draft.total}

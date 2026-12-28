@@ -2,7 +2,8 @@ import { Camera, ClipboardPaste, Coins, FileImage, Keyboard } from 'lucide-react
 import { useState } from 'react';
 import { type Parsed, parseText } from '../../shared/parse-receipt';
 import { useCopy } from '../i18n';
-import { Paper, Rule, Sheet } from '../ui';
+import { Sheet } from '../Sheet';
+import { Paper, Rule } from '../ui';
 import { PhotoButton } from './PhotoButton';
 import { Steps } from './Steps';
 import type { Photos } from './usePhotos';
@@ -47,15 +48,15 @@ export function SourceStep(props: {
           </PhotoButton>
           <button type="button" onClick={() => setPasting(true)}>
             <ClipboardPaste {...icon} />
-            {t.paste}
+            {t.pasteText}
           </button>
           <button type="button" onClick={props.onType}>
             <Keyboard {...icon} />
-            {t.type}
+            {t.typeIt}
           </button>
           <button type="button" onClick={props.onAmount}>
             <Coins {...icon} />
-            {t.amount}
+            {t.justTotal}
           </button>
         </div>
       )}
@@ -76,7 +77,7 @@ function PasteSheet(props: { onClose: () => void; onPaste: (text: string) => voi
   const { t } = useCopy();
   const [text, setText] = useState('');
   return (
-    <Sheet title={t.paste} onClose={props.onClose}>
+    <Sheet title={t.pasteText} onClose={props.onClose}>
       <textarea
         className="field"
         rows={8}

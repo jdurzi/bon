@@ -9,7 +9,7 @@ test('Bon can be installed, and a guest who keeps a link gets that link', async 
     const type = (await request.get(icon)).headers()['content-type'];
     expect(type, icon).toContain('image/');
   }
-  const launch = await request.get('/launch/1206/2622');
+  const launch = await request.get('/launch/1206/2622', { timeout: 15_000 });
   expect(launch.headers()['content-type']).toBe('image/png');
   const png = await launch.body();
   expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1206, 2622]);
@@ -51,4 +51,30 @@ test('going back really goes back', async ({ page }) => {
   await expect(page).toHaveURL('/');
   await page.getByRole('button', { name: 'New receipt' }).click();
   expect(await page.evaluate(() => history.length)).toBe(before);
+});
+
+test('a sheet closes when it is pulled down, and stays after a small pull', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const sheet = page.getByRole('dialog');
+  await expect(sheet).toBeVisible();
+  const isStill = () =>
+    sheet.evaluate((it) => Promise.all(it.getAnimations().map((slide) => slide.finished)));
+  await isStill();
+  const box = (await page.locator('.sheet-top').boundingBox())!;
+  const touch = await page.context().newCDPSession(page);
+  const pull = async (distance: number) => {
+    const at = (y: number) => [{ x: 200, y: box.y + 12 + y }];
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
+    for (let part = 1; part <= 5; part++) {
+      const touchPoints = at((distance * part) / 5);
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints });
+    }
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  await pull(20);
+  await isStill();
+  await expect(sheet).toBeVisible();
+  await pull(200);
+  await expect(sheet).toHaveCount(0);
 });

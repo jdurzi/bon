@@ -4,7 +4,6 @@ import '@fontsource/dm-mono/500.css';
 import './styles.css';
 import './install';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MotionConfig } from 'motion/react';
 import { lazy, Suspense, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ApiError } from './api';
@@ -43,12 +42,10 @@ function App() {
 }
 createRoot(document.getElementById('root')!).render(
   <QueryClientProvider client={client}>
-    <MotionConfig reducedMotion="user">
-      <Toasts>
-        <ErrorBoundary>
-          <App />
-        </ErrorBoundary>
-      </Toasts>
-    </MotionConfig>
+    <Toasts>
+      <ErrorBoundary>
+        <App />
+      </ErrorBoundary>
+    </Toasts>
   </QueryClientProvider>,
 );

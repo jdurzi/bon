@@ -1,7 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, Hand, Pencil, Share, Trash2, UserPlus, Wallet } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
-import { useCallback, useState } from 'react';
+import { type ReactNode, useCallback, useState } from 'react';
 import type { BonView, Me } from '../../shared/api';
 import {
   anyLocked,
@@ -18,6 +17,7 @@ import { hadBy } from '../BillLines';
 import { putBon } from '../cache';
 import { useCopy } from '../i18n';
 import { formatCents } from '../money';
+import { foldAway, useLeave } from '../motion';
 import { back, go } from '../route';
 import { useFail, useToast } from '../toasts';
 import { Avatars, DeleteSheet, names, Paper, Rule, Section, Stamp } from '../ui';
@@ -27,6 +27,16 @@ import { type Payer, payers } from './payers';
 import { SettingsSheet } from './settings';
 import { TitleSheet } from './TitleSheet';
 import { guestLink, useShare } from './useShare';
+
+/** Folds away here and settles under the next heading when someone moves on. */
+function Row({ children }: { children: ReactNode }) {
+  const ref = useLeave<HTMLLIElement>(foldAway);
+  return (
+    <li ref={ref} className="payer">
+      {children}
+    </li>
+  );
+}
 
 export function Manage({ bon, me }: { bon: BonView; me: Me }) {
   const { t, lang } = useCopy();
@@ -83,27 +93,25 @@ export function Manage({ bon, me }: { bon: BonView; me: Me }) {
       some.length > 0 && (
         <Section title={title} quiet={state === 'paid'}>
           <ul className="lines">
-            <AnimatePresence initial={false}>
-              {some.map((r) => (
-                <motion.li layout="position" key={r.key}>
-                  <button
-                    type="button"
-                    className="line tap"
-                    onClick={() => setChosen(r.people[0]!.id)}
-                  >
-                    <Avatars people={r.people} />
-                    <span className="what">
-                      {names(r.people, lang)}
-                      {state === 'picking' && hasPicks(bon) && !hadBy(bon, ids(r)).length && (
-                        <small>{t.nothingYet}</small>
-                      )}
-                    </span>
-                    <span className="cost num">{formatCents(r.cents)}</span>
-                    <ChevronRight size={18} className="faint" aria-hidden />
-                  </button>
-                </motion.li>
-              ))}
-            </AnimatePresence>
+            {some.map((r) => (
+              <Row key={r.key}>
+                <button
+                  type="button"
+                  className="line tap"
+                  onClick={() => setChosen(r.people[0]!.id)}
+                >
+                  <Avatars people={r.people} />
+                  <span className="what">
+                    {names(r.people, lang)}
+                    {state === 'picking' && hasPicks(bon) && !hadBy(bon, ids(r)).length && (
+                      <small>{t.nothingYet}</small>
+                    )}
+                  </span>
+                  <span className="cost num">{formatCents(r.cents)}</span>
+                  <ChevronRight size={18} className="faint" aria-hidden />
+                </button>
+              </Row>
+            ))}
           </ul>
         </Section>
       )
@@ -119,11 +127,11 @@ export function Manage({ bon, me }: { bon: BonView; me: Me }) {
           ) : (
             <div className="received">
               <div className="track" aria-hidden>
-                <i style={{ width: `${Math.min(100, (100 * received) / bon.totalCents)}%` }} />
+                <i style={{ scale: `${Math.min(1, received / bon.totalCents)} 1` }} />
               </div>
               <p>
                 <span>{t.paid}</span>
-                <span className="num">
+                <span>
                   <b>{formatCents(received)}</b> {t.of(formatCents(bon.totalCents))}
                 </span>
               </p>

@@ -114,10 +114,17 @@ export function PeopleStep(props: StepProps & { me: Me; shared: boolean; onBack:
             maxLength={30}
             autoComplete="off"
             autoCapitalize="words"
+            enterKeyHint="done"
             onChange={(e) => setName(e.target.value)}
             autoFocus
           />
-          <button type="submit" className="primary" aria-label={t.add} disabled={!typed}>
+          <button
+            type="submit"
+            className="primary"
+            aria-label={t.add}
+            disabled={!typed}
+            onMouseDown={(e) => e.preventDefault()} // keeps the keyboard up for the next name
+          >
             <Plus size={20} aria-hidden />
           </button>
         </form>

@@ -9,10 +9,46 @@
   --hair: #cfcfc6;
   --faint: #ebebe4;
   --wash: #f4f4ef;
+  --field: #fff;
   --go: #ffb3c1;
+  --go-edge: #d9808f;
+  --on-go: #1c1c1a;
+  --off: #d6d6ce;
+  --on-off: #6b6b64;
   --bad: #b3261e;
+  --bad-fill: #b3261e;
+  --bad-edge: #7c1712;
+  --accent: var(--cloth);
+  --focus: #1f63c4;
   --ink: var(--text);
-  color-scheme: light;
+  /** How much white a marker needs to stand out as a thin line. */
+  --lift: 0%;
+  --letters: "Gabarito Variable", system-ui, sans-serif;
+  --spring: cubic-bezier(0.34, 1.7, 0.5, 1);
+  --glide: cubic-bezier(0.22, 1, 0.36, 1);
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --cloth: #240b13;
+    --cloth-dark: #17060b;
+    --paper: #342a2d;
+    --text: #f6eeeb;
+    --soft: #bdafae;
+    --edge: #94858a;
+    --hair: #5d4f53;
+    --faint: #473b3e;
+    --wash: #43373a;
+    --field: #2a2124;
+    --go-edge: #b8687a;
+    --off: #4d4145;
+    --on-off: #a89a9c;
+    --bad: #ff9c92;
+    --bad-fill: #c2372d;
+    --accent: var(--go);
+    --focus: #8ab8ff;
+    --lift: 45%;
+  }
 }
 * {
   box-sizing: border-box;
@@ -25,10 +61,7 @@ body {
   margin: 0;
   background: var(--cloth);
   color: var(--text);
-  font:
-    400 17px / 1.35 "Gabarito Variable",
-    system-ui,
-    sans-serif;
+  font: 400 17px / 1.35 var(--letters);
 }
 button,
 input,
@@ -49,6 +82,58 @@ button {
 button:disabled {
   cursor: default;
 }
+a {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+/* Whatever you press gives way at once, and springs back when you let go. */
+:is(
+  .chip,
+  .slot,
+  .name,
+  .icon-btn,
+  .plain,
+  .quiet,
+  .outline,
+  .amount,
+  .who,
+  .sources button,
+  .photos button,
+  .stepper button,
+  .install button
+) {
+  transition:
+    scale 0.35s var(--spring),
+    background-color 0.18s,
+    border-color 0.18s,
+    color 0.18s,
+    opacity 0.18s;
+}
+:is(
+  .chip,
+  .slot,
+  .name,
+  .icon-btn,
+  .plain,
+  .quiet,
+  .outline,
+  .amount,
+  .who,
+  .sources button,
+  .photos button,
+  .stepper button,
+  .install button
+):active:not(:disabled) {
+  scale: 0.95;
+  transition-duration: 0s;
+}
+:is(.slot, .icon-btn, .stepper button):active:not(:disabled),
+.item:active:not(:disabled) .slot {
+  scale: 0.86;
+}
+.item .slot {
+  transition: scale 0.35s var(--spring);
+}
 input,
 textarea {
   border: 0;
@@ -58,7 +143,7 @@ textarea {
   padding: 0;
 }
 :focus-visible {
-  outline: 3px solid #1f63c4;
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
   border-radius: 6px;
 }
@@ -90,6 +175,9 @@ small {
 .num {
   font-family: "DM Mono", ui-monospace, monospace;
   font-variant-numeric: tabular-nums;
+}
+.num small {
+  font-family: var(--letters);
 }
 .sr {
   position: absolute;
@@ -138,6 +226,16 @@ small {
   width: min(100%, 440px);
   margin: 0 auto;
   filter: drop-shadow(0 6px 10px #0003);
+  animation: print 0.42s var(--glide) backwards;
+}
+@keyframes print {
+  from {
+    clip-path: inset(0 -40px 100%);
+    translate: 0 -28px;
+  }
+  to {
+    clip-path: inset(0 -40px -40px);
+  }
 }
 .paper {
   --z: 7px;
@@ -174,6 +272,7 @@ h1 {
   text-align: center;
   font-size: 20px;
   font-weight: 600;
+  text-wrap: balance;
 }
 .rule {
   border: 0;
@@ -265,14 +364,43 @@ h1 {
 .big {
   font-size: 21px;
 }
+.paper .sum {
+  padding: 0;
+  margin: -8px 0;
+}
+.paper .sum + .outline {
+  margin-top: 20px;
+}
 .sheet .sum {
   border-top: 2px dashed var(--hair);
   margin-top: 8px;
   padding-top: 16px;
 }
+/* A pressed row lights up to the edges of the paper, and fades when you let go. */
+.tap,
+.item {
+  --press: var(--paper);
+  background: var(--press);
+  box-shadow:
+    -24px 0 0 var(--press),
+    24px 0 0 var(--press);
+  transition:
+    background-color 0.3s,
+    box-shadow 0.3s;
+}
 .tap:active:not(:disabled),
 .item:active:not(:disabled) {
-  background: var(--wash);
+  --press: var(--wash);
+  transition-duration: 0s;
+}
+.payer {
+  animation: settle 0.3s var(--glide) backwards;
+}
+@keyframes settle {
+  from {
+    opacity: 0;
+    translate: 0 -10px;
+  }
 }
 
 /* Picking. The left column always holds what you tap: a circle, or how many there are. */
@@ -333,7 +461,15 @@ h1 {
   border: 2px solid var(--hair);
 }
 .slot[data-mine="true"] {
-  border: 2px solid var(--ink);
+  border: 2px solid color-mix(in srgb, var(--ink), #fff var(--lift));
+}
+.slot > svg {
+  animation: pop 0.3s var(--spring);
+}
+@keyframes pop {
+  from {
+    scale: 0.3;
+  }
 }
 .slot[data-locked="true"]:not([data-mine="true"]) {
   border-color: transparent;
@@ -376,10 +512,19 @@ h1 {
 /* A marker stroke: drawn left to right when something becomes yours. */
 .mark {
   background:
-    linear-gradient(color-mix(in srgb, var(--ink) 28%, transparent) 0 0) 0 60% / 0 84% no-repeat;
+    linear-gradient(
+      color-mix(
+          in srgb,
+          color-mix(in srgb, var(--ink), #fff calc(var(--lift) / 2)) 30%,
+          transparent
+        )
+        0 0
+    )
+    0 60% / 0 84% no-repeat;
   transition: background-size 0.28s cubic-bezier(0.3, 0.8, 0.4, 1);
   padding: 2px 5px;
   margin-left: -5px;
+  border-radius: 3px 8px 4px 7px / 6px 3px 8px 4px;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
 }
@@ -399,6 +544,7 @@ h1 {
   font-size: 16px;
   box-shadow: 0 0 0 2px var(--paper);
   flex: none;
+  animation: pop 0.32s var(--spring);
 }
 .avatar.small {
   width: 26px;
@@ -452,13 +598,10 @@ h1 {
   font-weight: 600;
   text-align: left;
   min-width: 0;
-  transition:
-    background 0.15s,
-    border-color 0.15s;
 }
 .name[aria-pressed="true"] {
-  border-color: var(--ink);
-  background: color-mix(in srgb, var(--ink) 14%, var(--paper));
+  border-color: color-mix(in srgb, var(--ink), #fff var(--lift));
+  background: color-mix(in srgb, var(--ink) calc(14% + var(--lift) / 2), var(--paper));
 }
 .name .avatar {
   box-shadow: none;
@@ -485,6 +628,21 @@ h1 {
 .bar .avatar {
   box-shadow: 0 0 0 2px #fff;
 }
+/* Only seen when the network is slow. */
+.table[aria-busy="true"]::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: url("/mark.svg") center / 180px no-repeat;
+  animation:
+    appear 0.4s 0.5s backwards,
+    breathe 1.6s 0.9s ease-in-out infinite alternate;
+}
+@keyframes breathe {
+  to {
+    opacity: 0.55;
+  }
+}
 .who {
   min-height: 44px;
   min-width: 44px;
@@ -508,7 +666,7 @@ h1 {
   min-height: 52px;
   padding: 0 20px;
   background: var(--go);
-  color: var(--text);
+  color: var(--on-go);
   font-weight: 700;
   font-size: 18px;
   border-radius: 8px;
@@ -517,22 +675,42 @@ h1 {
   justify-content: center;
   gap: 8px;
   text-decoration: none;
-  transition: transform 0.1s;
+  --side: var(--go-edge);
+  box-shadow: 0 4px 0 var(--side);
+  margin-bottom: 4px;
+  transition:
+    translate 0.3s var(--spring),
+    box-shadow 0.3s var(--spring),
+    background-color 0.18s,
+    color 0.18s;
 }
+/* A real button: it stands on its edge, and goes down when you press it. */
 .primary:active:not(:disabled) {
-  transform: translateY(2px);
+  translate: 0 4px;
+  box-shadow: 0 0 0 var(--side);
+  transition-duration: 0s;
 }
+/* Waits a moment, so a quick answer from the server never flashes gray. */
 .primary:disabled {
-  background: #d6d6ce;
-  color: #6b6b64;
+  background: var(--off);
+  color: var(--on-off);
+  translate: 0 4px;
+  box-shadow: 0 0 0 transparent;
+  transition-delay: 0.25s;
 }
 .bar .primary:disabled {
-  background: #6e2a3d;
+  background: color-mix(in srgb, var(--go) 18%, var(--cloth-dark));
   color: #d9b3bd;
 }
 .bar .calm {
   background: transparent;
   color: #fff;
+  box-shadow: inset 0 0 0 2px #d9b3bd;
+  margin-bottom: 0;
+}
+.bar .calm:active {
+  translate: 0;
+  scale: 0.97;
   box-shadow: inset 0 0 0 2px #d9b3bd;
 }
 .wide {
@@ -542,7 +720,8 @@ h1 {
   flex: 1;
 }
 .danger {
-  background: var(--bad);
+  --side: var(--bad-edge);
+  background: var(--bad-fill);
   color: #fff;
 }
 .plain {
@@ -588,6 +767,7 @@ h1 {
   margin: 8px 0 20px;
   min-height: 60px;
   letter-spacing: -0.03em;
+  user-select: text;
 }
 .currency {
   font-size: 28px;
@@ -624,6 +804,19 @@ h1 {
   padding: 9px 16px 11px;
   border-radius: 5px;
   margin: 16px 0 4px;
+  rotate: -8deg;
+  animation: stamp 0.32s 0.3s var(--glide) backwards;
+}
+@keyframes stamp {
+  from {
+    scale: 2.4;
+    opacity: 0;
+    rotate: -2deg;
+  }
+  60% {
+    scale: 0.94;
+    opacity: 1;
+  }
 }
 
 .received {
@@ -638,8 +831,9 @@ h1 {
 .track i {
   display: block;
   height: 100%;
-  background: var(--cloth);
-  transition: width 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  background: var(--accent);
+  transform-origin: left;
+  transition: scale 0.6s var(--glide);
 }
 .received p {
   display: flex;
@@ -694,7 +888,7 @@ h1 {
 .steps li:not([data-state="next"]) i {
   background: var(--text);
   border-color: var(--text);
-  color: #fff;
+  color: var(--paper);
 }
 .sources {
   display: grid;
@@ -713,8 +907,21 @@ h1 {
 .sources .wide {
   grid-column: 1 / -1;
 }
-.sources button:active {
-  background: var(--wash);
+.sources .wide {
+  background: var(--go);
+  border-color: var(--go);
+  color: var(--on-go);
+  font-weight: 700;
+  box-shadow: 0 4px 0 var(--go-edge);
+  margin-bottom: 4px;
+  transition:
+    translate 0.3s var(--spring),
+    box-shadow 0.3s var(--spring);
+}
+.sources .wide:active {
+  scale: 1;
+  translate: 0 4px;
+  box-shadow: 0 0 0 var(--go-edge);
 }
 .reading::after {
   content: "";
@@ -803,8 +1010,9 @@ h1 {
   text-align: right;
   font-weight: 500;
 }
-:is(.edit-main > *, .title-field, .total-field):focus {
+:is(.edit-main > *, .title-field, .total-field, .plain-amount input):focus {
   outline: 0;
+  border-radius: 0;
   border-bottom-color: var(--text);
 }
 .edit-main [aria-invalid="true"] {
@@ -814,7 +1022,7 @@ h1 {
 .edit-tools {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   margin-top: 8px;
 }
 .edit-tools .icon-btn {
@@ -831,9 +1039,8 @@ h1 {
   font-weight: 600;
 }
 .chip[role="switch"][aria-checked="true"] {
-  background: var(--text);
+  background: var(--wash);
   border-color: var(--text);
-  color: #fff;
 }
 .stepper {
   display: inline-flex;
@@ -869,9 +1076,14 @@ h1 {
 .title-field {
   width: 100%;
   text-align: center;
-  font-size: 26px;
+  font-size: 28px;
+  line-height: 1.1;
   font-weight: 700;
-  height: 44px;
+  letter-spacing: -0.01em;
+  field-sizing: content;
+  resize: none;
+  min-height: 44px;
+  padding: 6px 0;
   border-bottom: 2px solid transparent;
 }
 .total-field {
@@ -888,6 +1100,14 @@ h1 {
   align-items: center;
   gap: 8px;
 }
+.balance button {
+  min-height: 44px;
+  text-align: left;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentcolor 50%, transparent);
+  text-underline-offset: 4px;
+}
 .balance[data-ok="false"] {
   color: var(--go);
   font-weight: 500;
@@ -898,7 +1118,8 @@ h1 {
   border: 2px solid var(--edge);
   border-radius: 8px;
   padding: 8px 14px;
-  background: #fff;
+  background: var(--field);
+  transition: border-color 0.15s;
 }
 .field:focus {
   outline: 0;
@@ -922,11 +1143,52 @@ h1 {
   max-height: 85dvh;
   background: var(--paper);
   color: var(--text);
-  border-radius: 12px 12px 0 0;
-  animation: up 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  border-radius: 20px 20px 0 0;
+  overscroll-behavior: contain;
+  animation: up 0.32s var(--glide);
 }
-.sheet::backdrop {
-  background: #24080fb3;
+/* There at once: an iPhone colors the strip behind its clock by what it sees at this moment. */
+.sheet::backdrop,
+.shade {
+  background: #1a050bb3;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+.shade {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+}
+.shade + .sheet {
+  z-index: 20;
+  position: fixed;
+  inset: 0;
+  height: fit-content;
+}
+html:has(.sheet:modal) {
+  overflow: hidden;
+}
+/* The grip and title: pull here to close. */
+.sheet-top {
+  position: relative;
+  margin: -28px -24px 0;
+  padding: 28px 24px 12px;
+  touch-action: none;
+}
+@media (pointer: coarse) {
+  .sheet-top::before {
+    content: "";
+    position: absolute;
+    top: 8px;
+    left: calc(50% - 18px);
+    width: 36px;
+    height: 5px;
+    border-radius: 3px;
+    background: var(--hair);
+  }
 }
 .sheet-body {
   padding: 28px 24px calc(20px + env(safe-area-inset-bottom));
@@ -934,12 +1196,10 @@ h1 {
 .sheet h2 {
   font-size: 23px;
   line-height: 1.15;
-  margin-bottom: 12px;
 }
 @keyframes up {
   from {
-    transform: translateY(40%);
-    opacity: 0;
+    transform: translateY(100%);
   }
 }
 .sign-in {
@@ -963,10 +1223,26 @@ main:focus {
 }
 .toast {
   background: var(--text);
-  color: #fff;
+  color: var(--paper);
   padding: 12px 16px;
-  border-radius: 8px;
+  border-radius: 12px;
   font-weight: 600;
+  box-shadow: 0 6px 20px #0004;
+  animation: toast 0.35s var(--spring);
+}
+@keyframes toast {
+  from {
+    opacity: 0;
+    translate: 0 20px;
+  }
+}
+@media (max-width: 389px) {
+  .table-chip svg {
+    display: none;
+  }
+  .table-chip {
+    padding: 0 12px;
+  }
 }
 @media (max-width: 359px) {
   .paper {
@@ -985,7 +1261,7 @@ main:focus {
   }
   .sheet {
     margin: auto;
-    border-radius: 12px;
+    border-radius: 20px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1002,11 +1278,16 @@ main:focus {
 }
 /* Who of a couple shares this piece: lighter than the piece itself. */
 .pick .chip[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--ink) 14%, var(--paper));
+  border-color: color-mix(in srgb, var(--ink), #fff var(--lift));
+  background: color-mix(in srgb, var(--ink) calc(14% + var(--lift) / 2), var(--paper));
   color: var(--text);
 }
 .after.erase {
   margin: -8px 0 -12px;
+}
+.plain.faint {
+  color: var(--soft);
+  font-weight: 500;
 }
 .plain.warn {
   color: var(--bad);
@@ -1015,7 +1296,7 @@ main:focus {
   display: flex;
   align-items: center;
   gap: 5px;
-  color: var(--cloth);
+  color: var(--accent);
   font-weight: 600;
 }
 .treat-chip {
@@ -1025,13 +1306,24 @@ main:focus {
   flex: none;
 }
 .treat-chip[aria-pressed="true"] {
-  background: var(--cloth);
-  border-color: var(--cloth);
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--paper);
 }
 .undo {
-  display: grid;
-  justify-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 12px;
   margin-top: 12px;
+}
+.ask {
+  margin-top: 16px;
+  font-weight: 600;
+  text-align: center;
+}
+.plain.grow {
+  justify-content: center;
 }
 .back {
   display: flex;
@@ -1047,7 +1339,7 @@ main:focus {
   min-height: 44px;
   margin: -10px -6px;
   padding: 0 6px;
-  color: var(--go);
+  color: light-dark(var(--go), var(--cloth-dark));
   font-weight: 700;
 }
 .pay-other {
@@ -1125,6 +1417,12 @@ main:focus {
   display: grid;
   gap: 10px;
 }
+* + .account {
+  margin-top: 16px;
+}
+.account .outline {
+  border-style: solid;
+}
 .account > b {
   font-size: 19px;
   overflow-wrap: anywhere;
@@ -1174,7 +1472,7 @@ main:focus {
   opacity: 0;
 }
 .currency-picker:has(:focus-visible) {
-  outline: 3px solid #1f63c4;
+  outline: 3px solid var(--focus);
   outline-offset: 4px;
   border-radius: 6px;
 }
@@ -1186,9 +1484,9 @@ main:focus {
   max-width: 80%;
   border-bottom: 2px solid var(--hair);
 }
-.plain-amount input:focus {
-  outline: 0;
-  border-bottom-color: var(--text);
+.plain-amount input::placeholder {
+  color: var(--edge);
+  opacity: 0.6;
 }
 .per-person {
   text-align: center;
@@ -1203,4 +1501,12 @@ main:focus {
 .person .chip {
   padding: 0 14px;
   font-size: 15px;
+}
+/* On its way out, played by motion.ts. Last, because nothing may start again here. */
+.leaving {
+  overflow: hidden;
+}
+.leaving,
+.leaving * {
+  animation: none;
 }

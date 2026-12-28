@@ -1,11 +1,12 @@
 import { Languages, RotateCcw, Trash2 } from 'lucide-react';
-import { AnimatePresence, animate, motion, useReducedMotion } from 'motion/react';
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
 import type { Person } from '../shared/split';
 import { ApiError } from './api';
 import { toggleLang, useCopy } from './i18n';
 import { formatCents, money } from './money';
-import { ToastArea, useClearToast, useErrorText } from './toasts';
+import { count } from './motion';
+import { Sheet } from './Sheet';
+import { useErrorText } from './toasts';
 
 // Marker inks. Each is dark enough for white initials.
 export const INKS = [
@@ -38,19 +39,9 @@ export function Avatar({ p, small }: { p: Pick<Person, 'name' | 'color'>; small?
 }
 export const Avatars = ({ people, small }: { people: Person[]; small?: boolean }) => (
   <span className="avatars" role="img" aria-label={people.map((p) => p.name).join(', ')}>
-    <AnimatePresence initial={false} mode="popLayout">
-      {people.map((p) => (
-        <motion.span
-          key={p.id}
-          initial={{ scale: 0 }}
-          animate={{ scale: 1 }}
-          exit={{ scale: 0 }}
-          transition={{ type: 'spring', stiffness: 600, damping: 28 }}
-        >
-          <Avatar p={p} small={small} />
-        </motion.span>
-      ))}
-    </AnimatePresence>
+    {people.map((p) => (
+      <Avatar key={p.id} p={p} small={small} />
+    ))}
   </span>
 );
 
@@ -66,16 +57,14 @@ export function Amount({
 }) {
   const ref = useRef<HTMLSpanElement>(null);
   const shown = useRef(cents);
-  const still = useReducedMotion();
-  useEffect(() => {
-    const write = (v: number) => {
-      shown.current = v;
-      if (ref.current) ref.current.textContent = formatCents(Math.round(v));
-    };
-    if (still) return write(cents);
-    const a = animate(shown.current, cents, { duration: 0.35, ease: 'easeOut', onUpdate: write });
-    return () => a.stop();
-  }, [cents, still]);
+  useEffect(
+    () =>
+      count(shown.current, cents, (value) => {
+        shown.current = value;
+        if (ref.current) ref.current.textContent = formatCents(Math.round(value));
+      }),
+    [cents],
+  );
   return (
     <span className={`num ${className}`}>
       <span aria-hidden ref={ref}>
@@ -99,18 +88,10 @@ export function Paper({ children }: { children: ReactNode }) {
     }
     opened = true;
   }, []);
-  const still = useReducedMotion();
   return (
-    <motion.main
-      ref={ref}
-      tabIndex={-1}
-      className="paper-wrap"
-      initial={still ? false : { y: -36, clipPath: 'inset(0 -40px 100% -40px)' }}
-      animate={{ y: 0, clipPath: 'inset(0 -40px -40px -40px)' }}
-      transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-    >
+    <main ref={ref} tabIndex={-1} className="paper-wrap">
       <div className="paper">{children}</div>
-    </motion.main>
+    </main>
   );
 }
 export const Rule = () => <hr className="rule" />;
@@ -150,50 +131,9 @@ export function LangButton() {
   );
 }
 
-export function Stamp({ children }: { children: ReactNode }) {
-  return (
-    <motion.div
-      className="stamp"
-      initial={{ scale: 2.2, opacity: 0, rotate: -2 }}
-      animate={{ scale: 1, opacity: 1, rotate: -8 }}
-      transition={{ type: 'spring', stiffness: 420, damping: 24, delay: 0.25 }}
-    >
-      {children}
-    </motion.div>
-  );
-}
-
-export function Sheet(props: { title: string; onClose: () => void; children: ReactNode }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const clear = useClearToast();
-  useEffect(() => {
-    clear(); // an older message would cover what is in the sheet
-    const before = document.activeElement;
-    ref.current?.showModal();
-    return () => {
-      if (before instanceof HTMLElement && before.isConnected) before.focus();
-    };
-  }, [clear]);
-  return (
-    // biome-ignore lint/a11y/useKeyWithClickEvents: Escape already closes it, through onCancel
-    <dialog
-      ref={ref}
-      className="sheet"
-      aria-label={props.title}
-      onCancel={(e) => {
-        e.preventDefault();
-        props.onClose();
-      }}
-      onClick={(e) => e.target === ref.current && props.onClose()}
-    >
-      <div className="sheet-body">
-        <h2>{props.title}</h2>
-        {props.children}
-      </div>
-      <ToastArea />
-    </dialog>
-  );
-}
+export const Stamp = ({ children }: { children: ReactNode }) => (
+  <div className="stamp">{children}</div>
+);
 
 /** A page that could not be loaded, with a way to try again unless it is gone for good. */
 export function LoadError(props: { error: unknown; gone?: string; onRetry: () => void }) {
@@ -239,8 +179,5 @@ export function DeleteSheet(props: { onClose: () => void; onDelete: () => Promis
   );
 }
 
-export async function copyText(text: string) {
-  await navigator.clipboard.writeText(text);
-}
 export const names = (people: { name: string }[], lang: string) =>
   new Intl.ListFormat(lang, { type: 'conjunction' }).format(people.map((p) => p.name));

@@ -22,6 +22,7 @@ Bon is a self-hosted web app for splitting bills. Scan a receipt, share the link
 - IBAN, PayID or any other payment instructions, encrypted in the database
 - A currency per bill
 - Installable on the home screen on iOS and Android
+- Light and dark mode
 - Password sign-in for a single user, or OIDC for multiple users who each see only their own bills
 - English and Dutch
 

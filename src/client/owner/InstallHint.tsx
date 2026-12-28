@@ -2,7 +2,7 @@ import { Menu, Share, SquarePlus, X } from 'lucide-react';
 import { useState } from 'react';
 import { useCopy } from '../i18n';
 import { askInstall, hideInstall, useInstall } from '../install';
-import { Sheet } from '../ui';
+import { Sheet } from '../Sheet';
 
 /** Offers to put Bon on the home screen, until it is there or the owner doesn't want it. */
 export function InstallHint() {

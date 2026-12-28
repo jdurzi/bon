@@ -51,6 +51,9 @@ export function GuestPage({ token }: { token: string }) {
   if (q.error && (gone || !q.data))
     return (
       <div className="table">
+        <div className="top">
+          <LangButton />
+        </div>
         <LoadError error={q.error} gone={t.goneGuest} onRetry={() => q.refetch()} />
       </div>
     );

@@ -102,7 +102,7 @@ test('one amount: guests go straight to paying', async ({ page, browser }) => {
   const link = await makeBon(
     page,
     async () => {
-      await button(page, 'Amount').click();
+      await button(page, 'Just the total').click();
       await page.getByLabel('What was it for?').fill('Cinema');
       await expect(page.getByLabel('Currency')).toHaveCount(0); // there is nothing to choose
       await page.getByRole('textbox', { name: 'Amount' }).fill('45');
@@ -119,7 +119,7 @@ test('one amount: guests go straight to paying', async ({ page, browser }) => {
 
 test('Bon asks how to be paid once, and a Tikkie is for one bill', async ({ page }) => {
   const bill = async () => {
-    await button(page, 'Amount').click();
+    await button(page, 'Just the total').click();
     await page.getByLabel('What was it for?').fill('Cake');
     await page.getByRole('textbox', { name: 'Amount' }).fill('20');
   };
@@ -147,7 +147,7 @@ test('Bon asks how to be paid once, and a Tikkie is for one bill', async ({ page
 
 test('a bill can be shared without saying how to pay', async ({ page, browser }) => {
   const fill = async () => {
-    await button(page, 'Amount').click();
+    await button(page, 'Just the total').click();
     await page.getByLabel('What was it for?').fill('Cake');
     await page.getByRole('textbox', { name: 'Amount' }).fill('20');
   };
@@ -165,7 +165,7 @@ test('a guest link shows nothing of the owner, and other languages work', async 
   const link = await makeBon(
     page,
     async () => {
-      await button(page, 'Amount').click();
+      await button(page, 'Just the total').click();
       await page.getByLabel('What was it for?').fill('Lunch');
       await page.getByRole('textbox', { name: 'Amount' }).fill('30');
     },
@@ -191,7 +191,7 @@ test('an IBAN next to the link, ready to copy', async ({ page, baseURL }) => {
   await button(page, 'Save').click();
   await expect(button(page, /^Revolut/)).toBeVisible();
   await page.goto('/new');
-  await button(page, 'Amount').click();
+  await button(page, 'Just the total').click();
   await page.getByLabel('What was it for?').fill('Dinner');
   await page.getByRole('textbox', { name: 'Amount' }).fill('45');
   await button(page, 'Next').click();
@@ -212,7 +212,7 @@ test('an IBAN next to the link, ready to copy', async ({ page, baseURL }) => {
     'href',
     'https://revolut.me/example?currency=EUR&amount=1500&note=Anna%20-%20Dinner',
   );
-  await button(page, 'Other ways').click();
+  await button(page, 'Other ways to pay').click();
   await expect(page.getByText('NL91 ABNA 0417 1643 00')).toBeVisible();
   await expect(page.getByText('Check the name: J. Example')).toBeVisible();
   await button(page, 'Copy IBAN').click();
@@ -249,7 +249,7 @@ test('a PayID never changes what a bill cost', async ({ page, browser }) => {
 
   // Paid in dollars once, so that is where the next bill starts.
   await page.goto('/new');
-  await button(page, 'Amount').click();
+  await button(page, 'Just the total').click();
   await expect(page.getByLabel('Currency')).toHaveCount(0);
   await expect(page.getByText('A$')).toBeVisible();
 });
@@ -262,7 +262,7 @@ test('another currency is there after asking for it once', async ({ page, baseUR
   await button(page, 'Use another currency').click();
   await page.getByRole('searchbox').fill('swiss');
   await button(page, /Swiss Franc/).click();
-  await button(page, 'Amount').click();
+  await button(page, 'Just the total').click();
   await expect(page.getByLabel('Currency')).toHaveValue('CHF');
   await page.getByLabel('Currency').selectOption('EUR');
   await page.getByLabel('Currency').selectOption('CHF');
@@ -305,7 +305,7 @@ test('nobody gets stuck: a wrong total, an empty choice, and something left over
   await button(page, 'Read receipt').click();
   await expect(page.getByText('2.00 missing')).toBeVisible();
   await expect(button(page, 'Next')).toBeDisabled();
-  await button(page, 'Add the difference of 2.00').click();
+  await button(page, 'Add 2.00 for everyone').click();
   await button(page, 'Next').click();
   await page.getByLabel('Name', { exact: true }).fill('Anna');
   await button(page, 'Next').click();
@@ -326,7 +326,7 @@ test('nobody gets stuck: a wrong total, an empty choice, and something left over
   const link = anna.getByRole('link', { name: /^Pay with/ });
   await link.evaluate((a) => a.addEventListener('click', (e) => e.preventDefault()));
   await link.click();
-  await expect(anna.getByText('Paid? Jordan will tick it off.')).toBeVisible();
+  await expect(anna.getByText('Paid? Jordan marks it once it arrives.')).toBeVisible();
 
   await page.reload();
   await button(page, /^Anna/).click();
@@ -372,7 +372,7 @@ test('a Dutch phone shows a comma, also with Bon in English', async ({ page, bro
   const link = await makeBon(
     page,
     async () => {
-      await button(page, 'Amount').click();
+      await button(page, 'Just the total').click();
       await page.getByLabel('What was it for?').fill('Cinema');
       await page.getByRole('textbox', { name: 'Amount' }).fill('45');
     },
@@ -414,7 +414,7 @@ test('switching owners without signing out isolates new drafts', async ({ page }
     await route.fulfill({ response, json: { ...(await response.json()), draftScope } });
   });
   await page.goto('/new');
-  await button(page, 'Amount').click();
+  await button(page, 'Just the total').click();
   const title = page.getByLabel('What was it for?');
   await title.fill('Private dinner');
   await expect
@@ -422,7 +422,7 @@ test('switching owners without signing out isolates new drafts', async ({ page }
     .toContain('Private dinner');
   draftScope = 'second';
   await page.reload();
-  await button(page, 'Amount').click();
+  await button(page, 'Just the total').click();
   await expect(title).toHaveValue('');
   draftScope = 'first';
   await page.reload();

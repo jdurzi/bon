@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Copy, Pencil, Plus, X } from 'lucide-react';
+import { Check, Copy, Pencil, Plus, X } from 'lucide-react';
 import { useState } from 'react';
 import type { BonView } from '../../shared/api';
 import { dueCents, hasPicks, members, slotCents, toppedUp, unclaimed } from '../../shared/split';
@@ -7,17 +7,17 @@ import type { PayWay } from '../../shared/ways';
 import { api } from '../api';
 import { ItemList, PaidBefore } from '../BillLines';
 import { putBon } from '../cache';
+import { useCopied } from '../copy';
 import { useCopy } from '../i18n';
 import { formatCents, money, pasteCents, symbolOf } from '../money';
 import { storage } from '../storage';
-import { useFail, useToast } from '../toasts';
-import { Avatars, copyText, names, Paper, Rule, Stamp } from '../ui';
+import { useFail } from '../toasts';
+import { Avatars, names, Paper, Rule, Stamp } from '../ui';
 import { TopUp } from './TopUp';
 import { WayButton } from './WayButton';
 
 export function Pay({ bon, token, group }: { bon: BonView; token: string; group: string }) {
   const { t, lang } = useCopy();
-  const toast = useToast();
   const fail = useFail();
   const client = useQueryClient();
   const g = bon.groups.find((x) => x.id === group)!;
@@ -44,12 +44,8 @@ export function Pay({ bon, token, group }: { bon: BonView; token: string; group:
   const opened = `opened:${group}:${amount}`;
   const [went, setWent] = useState('');
   const beenThere = went === opened || storage.get(opened) !== null;
-  const copy = () => {
-    copyText(pasteCents(amount, first?.comma)).then(
-      () => toast(t.copied),
-      () => {},
-    );
-  };
+  const [copied, copyThis] = useCopied(2500);
+  const copy = () => void copyThis(pasteCents(amount, first?.comma));
   const goPay = (filled: boolean) => {
     if (!filled) copy();
     storage.set(opened, '1');
@@ -73,6 +69,7 @@ export function Pay({ bon, token, group }: { bon: BonView; token: string; group:
       <header className="head">
         <Avatars people={us} />
         <h1>{names(us, lang)}</h1>
+        <p>{bon.title}</p>
       </header>
       <Rule />
       {g.state === 'pending' ? (
@@ -86,8 +83,11 @@ export function Pay({ bon, token, group }: { bon: BonView; token: string; group:
           >
             <span className="currency">{symbolOf(currency)}</span>
             <span className="num">{formatCents(amount)}</span>
-            <Copy size={20} aria-hidden />
+            {copied ? <Check size={22} aria-hidden /> : <Copy size={20} aria-hidden />}
           </button>
+          <p className="sr" role="status">
+            {copied && t.copied}
+          </p>
           <div className="pay-ways">
             {first && button(first, !beenThere)}
             {more && others.map((way) => button(way, false))}

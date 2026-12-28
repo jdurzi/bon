@@ -51,7 +51,6 @@
     "knip": "^6.59.0",
     "libphonenumber-js": "^1.13.19",
     "lucide-react": "^1.96.0",
-    "motion": "^15.0.3",
     "oauth2-mock-server": "^9.5.0",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",

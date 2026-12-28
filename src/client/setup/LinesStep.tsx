@@ -1,14 +1,16 @@
-import { ArrowRight, Camera, Check, Plus } from 'lucide-react';
-import { useId, useState } from 'react';
+import { ArrowRight, Camera, Check, Minus, Plus } from 'lucide-react';
+import { useId, useRef, useState } from 'react';
 import { useCopy } from '../i18n';
 import { formatCents } from '../money';
-import { Paper, Rule, Sheet } from '../ui';
+import { Sheet } from '../Sheet';
+import { Paper, Rule } from '../ui';
 import { CurrencyPicker } from './CurrencyPicker';
 import { type DraftLine, isBlank, newLine } from './draft';
 import { LineEditor } from './LineEditor';
 import { PhotoButton } from './PhotoButton';
 import { Steps } from './Steps';
 import type { StepProps } from './step';
+import { TitleField } from './TitleField';
 import type { Photos } from './usePhotos';
 
 /** The lines of the receipt, next to its photos, until they add up to the total. */
@@ -45,6 +47,7 @@ export function LinesStep(props: StepProps & { photos: Photos; canRead: boolean 
         },
       ],
     });
+  const fix = useRef<HTMLButtonElement>(null);
   const add = () => {
     const line = newLine();
     update({ lines: [...draft.lines, line] });
@@ -55,14 +58,7 @@ export function LinesStep(props: StepProps & { photos: Photos; canRead: boolean 
       <Paper>
         <header className="head">
           <Steps step={0} count={props.steps} />
-          <input
-            className="title-field"
-            aria-label={t.title}
-            placeholder={t.title}
-            value={draft.title}
-            maxLength={60}
-            onChange={(e) => update({ title: e.target.value })}
-          />
+          <TitleField value={draft.title} onChange={(title) => update({ title })} />
         </header>
         <div className="photos" data-empty={!photos.photos.length}>
           {photos.photos.map((url, i) => (
@@ -127,17 +123,28 @@ export function LinesStep(props: StepProps & { photos: Photos; canRead: boolean 
           />
         </div>
         {canSettle && (
-          <button type="button" className="outline wide" onClick={settle}>
-            <Plus size={18} aria-hidden />
-            {t.addDifference(formatCents(missing))}
+          <button ref={fix} type="button" className="outline wide" onClick={settle}>
+            {missing > 0 ? <Plus size={18} aria-hidden /> : <Minus size={18} aria-hidden />}
+            {(missing > 0 ? t.addRest : t.takeOff)(formatCents(Math.abs(missing)))}
           </button>
         )}
         {footer}
       </Paper>
       <div className="bar">
-        <span className="balance num" data-ok={ready} role="status">
+        <span className="balance" data-ok={ready} role="status">
           {ready && <Check size={18} aria-hidden />}
-          {ready ? t.adds : problem()}
+          {canSettle ? (
+            <button
+              type="button"
+              onClick={() => fix.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })}
+            >
+              {problem()}
+            </button>
+          ) : ready ? (
+            t.adds
+          ) : (
+            problem()
+          )}
         </span>
         <button
           type="button"
