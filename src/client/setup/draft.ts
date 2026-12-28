@@ -1,8 +1,7 @@
 import type { BonInput, BonView, Me } from '../../shared/api';
 import { parseMoney } from '../../shared/money';
 import type { Parsed } from '../../shared/parse-receipt';
-import { suits } from '../../shared/pay-link';
-import { currencies, formatCents } from '../money';
+import { formatCents } from '../money';
 import { storage } from '../storage';
 import { INKS } from '../ui';
 
@@ -51,25 +50,17 @@ export const fromBon = (bon: BonView): Pick<Draft, 'lines' | 'people'> => ({
   people: bon.people.map(({ id, name, color, owner }) => ({ id, name, color, owner })),
 });
 
-/** Changes the currency, and with it a payment link that would not work any more. */
-export function inCurrency(draft: Draft, currency: string, me: Me): Draft {
-  const payUrl = [draft.payUrl, me.payUrl].find((link) => link && suits(link, currency)) ?? '';
-  return { ...draft, currency, payUrl };
-}
-
 export function startDraft(me: Me, bon?: BonView): Draft {
-  if (!bon) {
-    const draft: Draft = {
+  if (!bon)
+    return {
       title: '',
       total: '',
-      currency: '',
+      currency: me.currencies[0]!,
       lines: [],
       people: [{ id: crypto.randomUUID(), name: me.name, color: 0, owner: true }],
       payUrl: '',
       simple: false,
     };
-    return inCurrency(draft, currencies[0]!, me);
-  }
   const [first] = bon.lines;
   return {
     ...fromBon(bon),
@@ -171,4 +162,10 @@ export function draftsFor(scope: string) {
     set: (id: string | undefined, draft: Draft) => storage.set(key(id), JSON.stringify(draft)),
     drop: (id?: string) => storage.drop(key(id)),
   };
+}
+
+/** The next new bill, or the one that was being made, in this currency. */
+export function startIn(me: Me, currency: string) {
+  const drafts = draftsFor(me.draftScope);
+  drafts.set(undefined, { ...startDraft(me), ...drafts.get(), currency });
 }

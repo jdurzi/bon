@@ -3,6 +3,7 @@
 import { randomBytes } from 'node:crypto';
 import { accessSync, constants, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { isCurrency } from '../shared/money';
 import { SINGLE_OWNER } from '../shared/single-owner';
 
 const production = process.env.NODE_ENV === 'production';
@@ -102,20 +103,13 @@ function signIn() {
   };
 }
 
-function currency(code: string): string {
-  const style = { style: 'currency', currency: code } as const;
-  const known = Intl.supportedValuesOf('currency').includes(code);
-  const decimals =
-    known && new Intl.NumberFormat('en', style).resolvedOptions().maximumFractionDigits;
-  // All amounts are in hundredths, so yen and dinars do not fit.
-  if (decimals !== 2)
+/** What bills are in until an owner has made one or added a way to be paid. */
+function currency(): string {
+  const code = (read('CURRENCY') ?? 'EUR').toUpperCase();
+  if (!isCurrency(code))
     throw new Error('CURRENCY must be a code with two decimals, such as EUR, USD or GBP');
   return code;
 }
-/** What bills can be in. The first is for new ones. */
-const currencies = () => [
-  ...new Set(list(read('CURRENCY') ?? 'EUR').map((code) => currency(code.toUpperCase()))),
-];
 
 /** Empty: every visitor sees numbers the way their own device writes them. */
 function numbers(): string {
@@ -153,7 +147,7 @@ export const config = {
       : undefined,
   signIn: signIn(),
   language: choice('DEFAULT_LANGUAGE', ['en', 'nl'], 'en'),
-  currencies: currencies(),
+  currency: currency(),
   numbers: numbers(),
   photos: choice('PHOTOS', ['on', 'off'], 'on') === 'on',
 };

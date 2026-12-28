@@ -11,18 +11,20 @@ const usesComma = formatMoney(0, locale).includes(',');
 export const pasteCents = (cents: number, comma = usesComma) =>
   comma ? (cents / 100).toFixed(2).replace('.', ',') : (cents / 100).toFixed(2);
 
-/** The codes bills can be in, such as EUR. The first is for new ones. */
-export const currencies = (page.currencies ?? 'EUR').split(' ');
-export const several = currencies.length > 1;
-
-/** "$" is clear enough on its own; next to other currencies it says whose dollar: "A$". */
+/** "$" is clear enough at home; for another currency it says whose dollar: "A$". */
 export const symbolOf = (currency: string) =>
   new Intl.NumberFormat('en', {
     style: 'currency',
     currency,
-    currencyDisplay: several ? 'symbol' : 'narrowSymbol',
+    currencyDisplay: currency === page.currency ? 'narrowSymbol' : 'symbol',
   })
     .formatToParts(0)
     .find((part) => part.type === 'currency')?.value ?? currency;
 export const money = (cents: number, currency: string) =>
   `${symbolOf(currency)} ${formatCents(cents)}`;
+
+/** As in a sentence: euros, Australian dollars. */
+export const currencyName = (currency: string, lang: string) =>
+  new Intl.NumberFormat(lang, { style: 'currency', currency, currencyDisplay: 'name' })
+    .formatToParts(2)
+    .find((part) => part.type === 'currency')?.value ?? currency;

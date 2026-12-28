@@ -1,16 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
-import {
-  ChevronRight,
-  Hand,
-  Link as LinkIcon,
-  Pencil,
-  Share,
-  Trash2,
-  UserPlus,
-} from 'lucide-react';
+import { ChevronRight, Hand, Pencil, Share, Trash2, UserPlus, Wallet } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useState } from 'react';
-import type { BonView } from '../../shared/api';
+import type { BonView, Me } from '../../shared/api';
 import {
   anyLocked,
   finished,
@@ -30,20 +22,20 @@ import { go } from '../route';
 import { useFail, useToast } from '../toasts';
 import { Avatars, DeleteSheet, names, Paper, Rule, Section, Stamp } from '../ui';
 import { AssignSheet } from './AssignSheet';
-import { LinkSheet } from './LinkSheet';
 import { PersonSheet } from './PersonSheet';
 import { type Payer, payers } from './payers';
+import { SettingsSheet } from './settings';
 import { TitleSheet } from './TitleSheet';
 import { guestLink, useShare } from './useShare';
 
-export function Manage({ bon }: { bon: BonView }) {
+export function Manage({ bon, me }: { bon: BonView; me: Me }) {
   const { t, lang } = useCopy();
   const toast = useToast();
   const fail = useFail();
   const client = useQueryClient();
   const [assign, setAssign] = useState<Line | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
-  const [linkOpen, setLinkOpen] = useState(false);
+  const [paying, setPaying] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const stopAssigning = useCallback(() => setAssign(null), []);
@@ -170,9 +162,9 @@ export function Manage({ bon }: { bon: BonView }) {
         <Rule />
         <ul className="lines menu">
           <li>
-            <button type="button" className="line tap" onClick={() => setLinkOpen(true)}>
-              <LinkIcon size={18} aria-hidden />
-              <span className="what">{t.link}</span>
+            <button type="button" className="line tap" onClick={() => setPaying(true)}>
+              <Wallet size={18} aria-hidden />
+              <span className="what">{t.getPaid}</span>
               <ChevronRight size={18} className="faint" aria-hidden />
             </button>
           </li>
@@ -231,19 +223,7 @@ export function Manage({ bon }: { bon: BonView }) {
           onSave={(personIds) => post('assign', { lineId: assign.id, personIds })}
         />
       )}
-      {linkOpen && (
-        <LinkSheet
-          value={bon.payUrl}
-          currency={bon.currency}
-          optional={!!bon.transfer}
-          onClose={() => setLinkOpen(false)}
-          onSave={async (payUrl) => {
-            if (!(await post('pay-url', { payUrl }, 'PUT'))) return;
-            setLinkOpen(false);
-            void client.invalidateQueries({ queryKey: ['me'] });
-          }}
-        />
-      )}
+      {paying && <SettingsSheet me={me} bon={bon} onClose={() => setPaying(false)} />}
       {renaming && (
         <TitleSheet
           title={bon.title}

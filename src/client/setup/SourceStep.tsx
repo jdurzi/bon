@@ -13,6 +13,7 @@ const hasCamera = matchMedia('(pointer: coarse)').matches;
 /** Where the bon comes from: a photo, pasted text, typing, or just an amount. */
 export function SourceStep(props: {
   photos: Photos;
+  steps: number;
   canRead: boolean;
   onRead: (read: Parsed) => void;
   onType: () => void;
@@ -24,7 +25,7 @@ export function SourceStep(props: {
   return (
     <Paper>
       <header className="head">
-        <Steps step={0} />
+        <Steps step={0} count={props.steps} />
         <h1>{t.newBon}</h1>
       </header>
       <Rule />

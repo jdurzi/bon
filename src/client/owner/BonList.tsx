@@ -3,7 +3,7 @@ import { ChevronRight, Plus } from 'lucide-react';
 import type { BonSummary } from '../../shared/api';
 import { api } from '../api';
 import { useCopy } from '../i18n';
-import { formatCents, money, several } from '../money';
+import { formatCents, money } from '../money';
 import { go } from '../route';
 import { LoadError, Paper, Rule } from '../ui';
 
@@ -11,6 +11,7 @@ export function BonList() {
   const { t, lang } = useCopy();
   const q = useQuery({ queryKey: ['bons'], queryFn: () => api<BonSummary[]>('/api/bons') });
   if (!q.data) return q.error && <LoadError error={q.error} onRetry={() => q.refetch()} />;
+  const several = new Set(q.data.map((b) => b.currency)).size > 1;
   return (
     <>
       <Paper>

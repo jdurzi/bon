@@ -1,17 +1,19 @@
 import { z } from 'zod';
-import { formats } from './account-formats';
-import type { AccountKind, Accounts, Transfer } from './accounts';
+import { isCurrency } from './money';
 import type { Bill } from './split';
+import { formats } from './way-formats';
+import type { PayWay, Way } from './ways';
 
-/** What a page needs. payUrl and transfer are only there for the owner and once someone's amount is fixed. */
+/** What a page needs. Guests only see the ways to pay once their amount is fixed. */
 export type BonView = Bill & {
   id: string;
   title: string;
   totalCents: number;
   currency: string;
   open: boolean;
+  /** A link for this bill only, such as a Tikkie. */
   payUrl: string;
-  transfer: Transfer | null;
+  ways: PayWay[];
   ownerName: string;
   token?: string;
 };
@@ -30,8 +32,9 @@ export type BonSummary = {
 export type Me = {
   draftScope: string;
   name: string;
-  payUrl: string;
-  accounts: Accounts;
+  ways: Way[];
+  /** What their bills can be in: the usual one first. */
+  currencies: string[];
   photos: boolean;
   canSignOut: boolean;
 };
@@ -49,7 +52,6 @@ export type ErrorCode =
   | 'picked'
   | 'changed'
   | 'owner'
-  | 'iban'
   | 'sum'
   | 'nothing'
   | 'bad'
@@ -68,26 +70,22 @@ export const payUrlInput = z.union([
     .max(500)
     .refine((s) => URL.canParse(s) && new URL(s).protocol === 'https:'),
 ]);
-/** Banks compare or show the name, so an account does not go without one. */
-const accountInput = (kind: AccountKind) =>
-  z
-    .object({
-      value: z.string().max(255).transform(formats[kind].tidy).refine(formats[kind].isValid),
-      name: z.string().trim().min(1).max(140),
-    })
-    .optional();
-export const settingsInput = z.object({
-  payUrl: payUrlInput,
-  accounts: z.object({
-    iban: accountInput('iban'),
-    payid: accountInput('payid'),
-  } satisfies Record<AccountKind, unknown>),
-});
+const wayInput = z
+  .object({
+    kind: z.enum(['link', 'iban', 'payid', 'text']),
+    value: z.string().max(500),
+    name: z.string().trim().max(140),
+  })
+  .transform((way) => ({ ...way, value: formats[way.kind].tidy(way.value) }))
+  .refine(({ kind, value, name }) => {
+    const { isValid, named } = formats[kind];
+    return isValid(value) && (!named || name);
+  });
+export const waysInput = z.object({ ways: z.array(wayInput).max(20) });
 export const bonInput = z.object({
   title: z.string().trim().min(1).max(60),
   totalCents: cents,
-  /** Without one, a new bill gets the first of the settings. */
-  currency: z.string().length(3).optional(),
+  currency: z.string().refine(isCurrency).optional(),
   payUrl: payUrlInput,
   publish: z.boolean(),
   lines: z

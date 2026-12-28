@@ -7,7 +7,6 @@ import { db } from '../db';
 import { fail } from '../errors';
 import { claim, line, payerGroup, person, receipt } from '../schema';
 import { dropEmptyGroups, settleOwner } from './groups';
-import { rememberPayUrl, transferTo } from './payment';
 import { byId, type Owner } from './read';
 
 export const save = (id: string | null, input: BonInput, owner: Owner) =>
@@ -20,8 +19,7 @@ export const save = (id: string | null, input: BonInput, owner: Owner) =>
         throw fail('bad');
       if (input.people.filter((p) => p.owner).length > 1) throw fail('bad');
       const open = input.publish || !!before?.open;
-      const currency = input.currency ?? before?.currency ?? config.currencies[0]!;
-      if (!config.currencies.includes(currency) && currency !== before?.currency) throw fail('bad');
+      const currency = input.currency ?? before?.currency ?? config.currency;
       if (open) {
         if (
           !input.lines.length ||
@@ -29,8 +27,6 @@ export const save = (id: string | null, input: BonInput, owner: Owner) =>
         )
           throw fail('sum');
         if (!input.people.some((p) => !p.owner)) throw fail('bad');
-        if (!input.payUrl && !transferTo(owner.email, currency)) throw fail('bad');
-        rememberPayUrl(owner.email, input.payUrl);
       }
       // Only the owner's own part can be fixed here; it is worked out again below, whoever is left in it.
       if (before)

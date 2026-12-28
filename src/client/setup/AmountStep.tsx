@@ -1,7 +1,7 @@
 import { ArrowRight } from 'lucide-react';
 import { useRef } from 'react';
 import { useCopy } from '../i18n';
-import { formatCents, several, symbolOf } from '../money';
+import { formatCents, symbolOf } from '../money';
 import { Paper, Rule } from '../ui';
 import { CurrencyPicker } from './CurrencyPicker';
 import { Steps } from './Steps';
@@ -17,7 +17,7 @@ export function AmountStep(props: StepProps) {
     <>
       <Paper>
         <header className="head">
-          <Steps step={0} />
+          <Steps step={0} count={props.steps} />
           <input
             className="title-field"
             aria-label={t.title}
@@ -32,8 +32,12 @@ export function AmountStep(props: StepProps) {
         <Rule />
         <div className="plain-amount">
           <span className="currency">
-            {several ? (
-              <CurrencyPicker value={draft.currency} onChange={props.onCurrency} />
+            {props.currencies.length > 1 ? (
+              <CurrencyPicker
+                value={draft.currency}
+                options={props.currencies}
+                onChange={props.onCurrency}
+              />
             ) : (
               symbolOf(draft.currency)
             )}

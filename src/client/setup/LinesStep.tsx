@@ -1,7 +1,7 @@
 import { ArrowRight, Camera, Check, Plus } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useCopy } from '../i18n';
-import { formatCents, several } from '../money';
+import { formatCents } from '../money';
 import { Paper, Rule, Sheet } from '../ui';
 import { CurrencyPicker } from './CurrencyPicker';
 import { type DraftLine, isBlank, newLine } from './draft';
@@ -54,7 +54,7 @@ export function LinesStep(props: StepProps & { photos: Photos; canRead: boolean 
     <>
       <Paper>
         <header className="head">
-          <Steps step={0} />
+          <Steps step={0} count={props.steps} />
           <input
             className="title-field"
             aria-label={t.title}
@@ -105,7 +105,13 @@ export function LinesStep(props: StepProps & { photos: Photos; canRead: boolean 
         <Rule />
         <div className="line sum big">
           <label htmlFor={total}>{t.total}</label>
-          {several && <CurrencyPicker value={draft.currency} onChange={props.onCurrency} />}
+          {props.currencies.length > 1 && (
+            <CurrencyPicker
+              value={draft.currency}
+              options={props.currencies}
+              onChange={props.onCurrency}
+            />
+          )}
           <input
             id={total}
             className="num total-field"

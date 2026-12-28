@@ -2,7 +2,7 @@
 
 import { eq } from 'drizzle-orm';
 import { SINGLE_OWNER } from '../shared/single-owner';
-import { decryptBank, encryptBank, migrateBankDetails } from './bank';
+import { decryptWays, encryptWays, migrateWays } from './bank';
 import { config } from './config';
 import { db } from './db';
 import { ownerSetting, receipt, user } from './schema';
@@ -16,7 +16,7 @@ function move(from: string, to: string) {
   else {
     const row = db.select().from(ownerSetting).where(eq(ownerSetting.email, from)).get();
     if (!row) return;
-    const bankDetails = encryptBank(to, decryptBank(from, row.bankDetails));
+    const bankDetails = encryptWays(to, decryptWays(from, row.bankDetails));
     db.update(ownerSetting)
       .set({ email: to, bankDetails })
       .where(eq(ownerSetting.email, from))
@@ -25,10 +25,10 @@ function move(from: string, to: string) {
 }
 
 export function settleOwners() {
-  migrateBankDetails();
+  migrateWays();
   db.transaction(() => {
-    const { signIn, currencies } = config;
-    db.update(receipt).set({ currency: currencies[0] }).where(eq(receipt.currency, '')).run();
+    const { signIn, currency } = config;
+    db.update(receipt).set({ currency }).where(eq(receipt.currency, '')).run();
     if (signIn.method === 'oidc') {
       const [first] = signIn.emails;
       if (first && first !== '*') move(SINGLE_OWNER, first);

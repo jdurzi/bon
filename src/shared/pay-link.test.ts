@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fillsIn, isPersonal, payLink, serviceOf, suits, tidyLink } from './pay-link';
+import { fillsIn, isPersonal, payLink, serviceOf, tidyLink } from './pay-link';
 
 describe('payment links', () => {
   it('fills in the exact amount and description on a bunq link', () => {
@@ -12,12 +12,6 @@ describe('payment links', () => {
     expect(payLink('https://www.bunq.me/naam/?amount=100', 1250, 'Test', 'EUR')).toBe(
       'https://bunq.me/naam?amount=12.50&description=Test',
     ));
-  it('knows which links only pay in euros', () => {
-    for (const url of ['https://bunq.me/naam', 'https://tikkie.me/pay/abc'])
-      expect([suits(url, 'EUR'), suits(url, 'AUD')], url).toEqual([true, false]);
-    for (const url of ['https://revolut.me/naam', 'https://example.com/pay'])
-      expect(suits(url, 'AUD'), url).toBe(true);
-  });
   it('leaves every other link alone', () => {
     for (const url of [
       'https://tikkie.me/pay/abc?x=1',

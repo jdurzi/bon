@@ -1,7 +1,6 @@
-import { Check, Languages, RotateCcw, Trash2 } from 'lucide-react';
+import { Languages, RotateCcw, Trash2 } from 'lucide-react';
 import { AnimatePresence, animate, motion, useReducedMotion } from 'motion/react';
-import { type CSSProperties, type ReactNode, useEffect, useId, useRef, useState } from 'react';
-import { fillsIn, serviceOf, tidyLink } from '../shared/pay-link';
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react';
 import type { Person } from '../shared/split';
 import { ApiError } from './api';
 import { toggleLang, useCopy } from './i18n';
@@ -237,50 +236,6 @@ export function DeleteSheet(props: { onClose: () => void; onDelete: () => Promis
         </button>
       </div>
     </Sheet>
-  );
-}
-
-/** The payment link field, with what Bon does with that link under it. */
-export function LinkField(props: {
-  value: string;
-  /** What it should work for: one of these is enough. */
-  currencies: string[];
-  onChange: (v: string) => void;
-  autoFocus?: boolean;
-}) {
-  const { t } = useCopy();
-  const note = useId();
-  const link = tidyLink(props.value);
-  const good = props.currencies.some((c) => fillsIn(link, c));
-  const { name, only } = serviceOf(link) ?? {};
-  const euro = props.currencies.includes('EUR');
-  const about = () => {
-    if (only && !props.currencies.includes(only)) return t.linkOnly(only);
-    if (name === 'Tikkie') return t.tikkieHint;
-    if (!good) return euro ? t.linkHint : t.linkHintAbroad;
-    return t.linkBunq;
-  };
-  return (
-    <>
-      <input
-        className="field"
-        type="text"
-        inputMode="url"
-        autoCapitalize="none"
-        autoCorrect="off"
-        spellCheck={false}
-        aria-label={t.link}
-        aria-describedby={note}
-        placeholder={euro ? t.linkExample : t.linkExampleAbroad}
-        value={props.value}
-        onChange={(e) => props.onChange(e.target.value)}
-        autoFocus={props.autoFocus}
-      />
-      <p id={note} className="note link-note" data-ok={good}>
-        {good && <Check size={16} strokeWidth={3} aria-hidden />}
-        {about()}
-      </p>
-    </>
   );
 }
 

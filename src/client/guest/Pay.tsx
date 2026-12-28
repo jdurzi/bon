@@ -1,9 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Clock, Copy, ExternalLink, Pencil, Plus, X } from 'lucide-react';
+import { Copy, Pencil, Plus, X } from 'lucide-react';
 import { useState } from 'react';
 import type { BonView } from '../../shared/api';
-import { fillsIn, payLink, serviceOf } from '../../shared/pay-link';
 import { dueCents, hasPicks, members, slotCents, toppedUp, unclaimed } from '../../shared/split';
+import type { PayWay } from '../../shared/ways';
 import { api } from '../api';
 import { ItemList, PaidBefore } from '../BillLines';
 import { putBon } from '../cache';
@@ -13,7 +13,7 @@ import { storage } from '../storage';
 import { useFail, useToast } from '../toasts';
 import { Avatars, copyText, names, Paper, Rule, Stamp } from '../ui';
 import { TopUp } from './TopUp';
-import { TransferDetails } from './TransferDetails';
+import { WayButton } from './WayButton';
 
 export function Pay({ bon, token, group }: { bon: BonView; token: string; group: string }) {
   const { t, lang } = useCopy();
@@ -36,25 +36,36 @@ export function Pay({ bon, token, group }: { bon: BonView; token: string; group:
       fail(e);
     }
   };
-  const service = serviceOf(bon.payUrl);
   const { currency } = bon;
-  const fills = fillsIn(bon.payUrl, currency);
+  const [first, ...others] = bon.ways;
+  const [more, setMore] = useState(false);
   const text = `${names(us, lang)} - ${bon.title}`;
   // Back from the bank: the same page should not look as if nothing happened. Something added later is a new amount.
   const opened = `opened:${group}:${amount}`;
   const [went, setWent] = useState('');
   const beenThere = went === opened || storage.get(opened) !== null;
-  const goPay = () => {
-    if (!fills) copy();
-    storage.set(opened, '1');
-    setWent(opened);
-  };
   const copy = () => {
-    copyText(pasteCents(amount, service?.comma ?? bon.transfer?.comma)).then(
+    copyText(pasteCents(amount, first?.comma)).then(
       () => toast(t.copied),
       () => {},
     );
   };
+  const goPay = (filled: boolean) => {
+    if (!filled) copy();
+    storage.set(opened, '1');
+    setWent(opened);
+  };
+  const button = (way: PayWay, main: boolean) => (
+    <WayButton
+      key={way.kind + way.value}
+      way={way}
+      cents={amount}
+      currency={currency}
+      text={text}
+      main={main}
+      onOpen={goPay}
+    />
+  );
   if (adding && g.state === 'paid')
     return <TopUp bon={bon} token={token} group={group} onClose={() => setAdding(false)} />;
   return (
@@ -66,9 +77,7 @@ export function Pay({ bon, token, group }: { bon: BonView; token: string; group:
       <Rule />
       {g.state === 'pending' ? (
         <section className="due">
-          <p className="lead">
-            {beenThere ? t.afterPay(bon.ownerName) : fills || !bon.payUrl ? t.filled : t.fill}
-          </p>
+          <p className="lead">{t.youPay(bon.ownerName)}</p>
           <button
             type="button"
             className="amount"
@@ -79,27 +88,18 @@ export function Pay({ bon, token, group }: { bon: BonView; token: string; group:
             <span className="num">{formatCents(amount)}</span>
             <Copy size={20} aria-hidden />
           </button>
-          {bon.payUrl && (
-            <a
-              className={beenThere ? 'outline wide link' : 'primary wide'}
-              href={payLink(bon.payUrl, amount, text, currency)}
-              target="_blank"
-              rel="noreferrer noopener"
-              onClick={goPay}
-            >
-              {beenThere ? t.openAgain : fills ? t.toPay : t.copyAndOpen(service?.name)}
-              <ExternalLink size={18} aria-hidden />
-            </a>
-          )}
-          {bon.transfer && (
-            <TransferDetails transfer={bon.transfer} text={text} folded={!!bon.payUrl} />
-          )}
-          {!beenThere && (
-            <p className="status">
-              <Clock size={16} aria-hidden />
-              {t.waiting(bon.ownerName)}
-            </p>
-          )}
+          <div className="pay-ways">
+            {first && button(first, !beenThere)}
+            {more && others.map((way) => button(way, false))}
+            {!more && others.length > 0 && (
+              <button type="button" className="quiet alone" onClick={() => setMore(true)}>
+                {t.otherWays}
+              </button>
+            )}
+          </div>
+          <p className="status">
+            {beenThere ? t.afterPay(bon.ownerName) : t.waiting(bon.ownerName)}
+          </p>
         </section>
       ) : (
         <section className="due">

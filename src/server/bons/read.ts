@@ -4,7 +4,7 @@ import { finished, personState } from '../../shared/split';
 import { db } from '../db';
 import { fail } from '../errors';
 import { claim, line, payerGroup, person, receipt } from '../schema';
-import { transferTo } from './payment';
+import { payWays } from './payment';
 
 type Row = typeof receipt.$inferSelect;
 
@@ -22,7 +22,7 @@ function load(r: Row): BonView {
     currency: r.currency,
     open: r.open,
     payUrl: r.payUrl,
-    transfer: transferTo(r.ownerEmail, r.currency),
+    ways: payWays(r),
     ownerName: r.ownerName,
     token: r.token,
     lines: lines.map((l) => ({
@@ -101,7 +101,7 @@ export function guestView(b: BonView, groupId?: string): BonView {
   const { token: _token, ...rest } = b;
   const mine = b.groups.find((g) => g.id === groupId);
   const fixed = !!mine && mine.state !== 'picking';
-  return { ...rest, payUrl: fixed ? b.payUrl : '', transfer: fixed ? b.transfer : null };
+  return { ...rest, payUrl: '', ways: fixed ? b.ways : [] };
 }
 
 export const groupOf = (b: BonView, groupId: string) => {

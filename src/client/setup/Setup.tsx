@@ -1,8 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { BonInput, BonView, Me } from '../../shared/api';
 import type { Parsed } from '../../shared/parse-receipt';
-import { tidyLink } from '../../shared/pay-link';
+import { isOnce, suits, type Way } from '../../shared/ways';
 import { api } from '../api';
 import { useShare } from '../owner/useShare';
 import { go } from '../route';
@@ -15,18 +15,19 @@ import {
   type Draft,
   draftsFor,
   fromBon,
-  inCurrency,
   isBlank,
   newLine,
   startDraft,
 } from './draft';
 import { LinesStep } from './LinesStep';
-import { LinkStep } from './LinkStep';
 import { PeopleStep } from './PeopleStep';
 import { SourceStep } from './SourceStep';
 import { usePhotos } from './usePhotos';
 
-/** Making or changing a bon: what it was, who joined, and where to pay. */
+/** It knows every phone number format, which most bills do not need. */
+const PayStep = lazy(() => import('./PayStep').then((m) => ({ default: m.PayStep })));
+
+/** Making or changing a bon: what it was, who joined and, the first time, where to pay. */
 export function Setup({ me, bon }: { me: Me; bon?: BonView }) {
   const fail = useFail();
   const share = useShare();
@@ -38,8 +39,10 @@ export function Setup({ me, bon }: { me: Me; bon?: BonView }) {
   const [draft, setDraft] = useState<Draft>(() => {
     const fresh = startDraft(me, bon);
     const kept = bon?.open ? null : drafts.get(bon?.id);
-    return { ...fresh, ...kept, payUrl: kept?.payUrl ?? fresh.payUrl };
+    return { ...fresh, ...kept };
   });
+  // The one it started in stays, so a choice can always be undone.
+  const [currencies] = useState(() => [...new Set([...me.currencies, draft.currency])]);
   const update = (change: Partial<Draft>) => setDraft((d) => ({ ...d, ...change }));
   const read = (r: Parsed) => setDraft((d) => addReading(d, r));
   const photos = usePhotos(me.photos, read, (e) => {
@@ -70,7 +73,7 @@ export function Setup({ me, bon }: { me: Me; bon?: BonView }) {
         title: draft.title.trim(),
         totalCents: checked.totalCents ?? checked.sum,
         currency: draft.currency,
-        payUrl: tidyLink(draft.payUrl),
+        payUrl: draft.payUrl,
         publish,
         people: draft.people,
         lines: checked.lines,
@@ -112,9 +115,13 @@ export function Setup({ me, bon }: { me: Me; bon?: BonView }) {
     }
   };
 
+  /** Where to pay is only asked when nothing Bon knows suits this bill. */
+  const asks = !shared && !draft.payUrl && !me.ways.some((way) => suits(way, draft.currency));
+  const steps = asks || step === 2 ? 3 : 2;
   if (step === 0 && !draft.lines.length)
     return (
       <SourceStep
+        steps={steps}
         photos={photos}
         canRead={me.photos}
         onRead={read}
@@ -126,15 +133,28 @@ export function Setup({ me, bon }: { me: Me; bon?: BonView }) {
   const next = (change: Partial<Draft> = {}) => {
     const changed = { ...draft, ...change };
     update(change);
+    const last = step === steps - 1;
     // Guests are looking at a shared bon, so it only changes at the very end.
-    if (shared && step < 2) goTo(step + 1);
-    else void save(changed, step === 2);
+    if (shared && !last) goTo(step + 1);
+    else void save(changed, last);
+  };
+  /** A link for one bill goes with that bill; anything else Bon remembers. */
+  const pay = async (way: Way | null) => {
+    try {
+      if (way && !isOnce(way))
+        client.setQueryData(['me'], await api<Me>('/api/me', 'PUT', { ways: [...me.ways, way] }));
+      await save({ ...draft, payUrl: way && isOnce(way) ? way.value : '' }, true);
+    } catch (e) {
+      fail(e);
+    }
   };
   const props = {
     draft,
     checked,
     update,
-    onCurrency: (currency: string) => setDraft((d) => inCurrency(d, currency, me)),
+    currencies: [...new Set([...currencies, draft.currency])],
+    onCurrency: (currency: string) => update({ currency, payUrl: '' }),
+    steps,
     busy,
     onNext: next,
     footer: !shared && started && <DeleteDraft onDelete={remove} />,
@@ -145,6 +165,10 @@ export function Setup({ me, bon }: { me: Me; bon?: BonView }) {
     ) : (
       <LinesStep {...props} photos={photos} canRead={me.photos} />
     );
-  if (step === 1) return <PeopleStep {...props} me={me} onBack={() => goTo(0)} />;
-  return <LinkStep {...props} me={me} shared={shared} onBack={() => goTo(checked.adds ? 1 : 0)} />;
+  if (step === 1) return <PeopleStep {...props} me={me} shared={shared} onBack={() => goTo(0)} />;
+  return (
+    <Suspense>
+      <PayStep {...props} onBack={() => goTo(1)} onPay={pay} />
+    </Suspense>
+  );
 }

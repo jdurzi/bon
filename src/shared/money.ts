@@ -27,3 +27,10 @@ export const formatMoney = (cents: number, locale: string) =>
     maximumFractionDigits: 2,
     numberingSystem: 'latn',
   }).format(cents / 100);
+
+/** All amounts are in hundredths, so currencies without them, such as yen, do not fit. */
+export function isCurrency(code: string): boolean {
+  if (!Intl.supportedValuesOf('currency').includes(code)) return false;
+  const format = new Intl.NumberFormat('en', { style: 'currency', currency: code });
+  return format.resolvedOptions().maximumFractionDigits === 2;
+}

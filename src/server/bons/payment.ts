@@ -1,54 +1,56 @@
-import { and, eq } from 'drizzle-orm';
-import { formats } from '../../shared/account-formats';
-import { type Accounts, kindFor, type Transfer } from '../../shared/accounts';
-import { isPersonal } from '../../shared/pay-link';
-import { finished } from '../../shared/split';
-import { decryptBank, encryptBank } from '../bank';
+import { and, desc, eq, gte } from 'drizzle-orm';
+import { present } from '../../shared/way-formats';
+import { currencyOf, type PayWay, suits, type Way } from '../../shared/ways';
+import { decryptWays, encryptWays } from '../bank';
+import { config } from '../config';
 import { db } from '../db';
-import { fail } from '../errors';
 import { ownerSetting, receipt } from '../schema';
 import { byId } from './read';
 
-type Settings = { payUrl: string; accounts: Accounts };
-
-export function settings(email: string): Settings {
+export function waysOf(email: string): Way[] {
   const row = db.select().from(ownerSetting).where(eq(ownerSetting.email, email)).get();
-  return { payUrl: row?.payUrl ?? '', accounts: decryptBank(email, row?.bankDetails ?? null) };
+  return decryptWays(email, row?.bankDetails ?? null);
 }
-/** What the owner chose in their settings; empty means they want none. */
-export function saveSettings(email: string, chosen: Settings) {
-  const waiting = () =>
-    db
-      .select({ id: receipt.id, currency: receipt.currency })
-      .from(receipt)
-      .where(and(eq(receipt.ownerEmail, email), eq(receipt.open, true), eq(receipt.payUrl, '')))
-      .all()
-      .some(({ id, currency }) => !chosen.accounts[kindFor(currency)] && !finished(byId(id)));
-  // Without a link, people need the account to pay to.
-  if (waiting()) throw fail('iban');
-  const stored = { payUrl: chosen.payUrl, bankDetails: encryptBank(email, chosen.accounts) };
+export function saveWays(email: string, ways: Way[]) {
+  const bankDetails = encryptWays(email, ways);
   db.insert(ownerSetting)
-    .values({ email, ...stored })
-    .onConflictDoUpdate({ target: ownerSetting.email, set: stored })
+    .values({ email, payUrl: '', bankDetails })
+    .onConflictDoUpdate({ target: ownerSetting.email, set: { bankDetails } })
     .run();
 }
-/** The owner's account that suits a bill in this currency. */
-export function transferTo(email: string, currency: string): Transfer | null {
-  const kind = kindFor(currency);
-  const account = settings(email).accounts[kind];
-  return account ? { kind, name: account.name, ...formats[kind].present(account.value) } : null;
+
+const YEAR = 365 * 24 * 60 * 60 * 1000;
+/** What this owner's bills can be in: what they used this past year, and what they are paid in. */
+export function currenciesOf(email: string): string[] {
+  const ways = waysOf(email);
+  const used = db
+    .select({ currency: receipt.currency })
+    .from(receipt)
+    .where(
+      and(
+        eq(receipt.ownerEmail, email),
+        gte(receipt.createdAt, new Date(Date.now() - YEAR).toISOString()),
+      ),
+    )
+    .orderBy(desc(receipt.createdAt))
+    .all()
+    .map((r) => r.currency)
+    .filter((currency) => !ways.length || ways.some((way) => suits(way, currency)));
+  const paid = ways.map(currencyOf).filter((currency) => currency !== undefined);
+  const all = new Set([...used, ...paid]);
+  return all.size ? [...all] : [config.currency];
 }
 
-/** The first personal link is kept, as long as nothing was chosen; a Tikkie is for one bill. */
-export function rememberPayUrl(email: string, payUrl: string) {
-  if (isPersonal(payUrl))
-    db.insert(ownerSetting).values({ email, payUrl }).onConflictDoNothing().run();
+/** How guests can pay this bill: its own link first, then the owner's links, then their accounts. */
+export function payWays(bill: { ownerEmail: string; payUrl: string; currency: string }): PayWay[] {
+  const own = waysOf(bill.ownerEmail).filter((way) => suits(way, bill.currency));
+  const isLink = (way: Way) => way.kind === 'link';
+  const links = own.filter(isLink);
+  if (bill.payUrl) links.unshift({ kind: 'link', value: bill.payUrl, name: '' });
+  return [...links, ...own.filter((way) => !isLink(way))].map(present);
 }
 
-export function setPayUrl(id: string, payUrl: string, email: string) {
-  const b = byId(id);
-  if (b.open && !payUrl && !b.transfer) throw fail('bad');
-  rememberPayUrl(email, payUrl);
+export function setPayUrl(id: string, payUrl: string) {
   db.update(receipt).set({ payUrl }).where(eq(receipt.id, id)).run();
   return byId(id);
 }

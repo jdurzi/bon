@@ -42,13 +42,9 @@ export function serviceOf(payUrl: string): Service | undefined {
 export const isPersonal = (payUrl: string) =>
   !!serviceOf(payUrl)?.fill && /^\/[^/]+\/?$/.test(parse(payUrl)?.pathname ?? '');
 
-/** Whether this link can be used for a bill in this currency. Links Bon does not know may well be. */
-export const suits = (payUrl: string, currency: string) =>
-  (serviceOf(payUrl)?.only ?? currency) === currency;
-
 /** Whether the amount is already there when the link opens. */
 export const fillsIn = (payUrl: string, currency: string) =>
-  isPersonal(payUrl) && suits(payUrl, currency);
+  isPersonal(payUrl) && (serviceOf(payUrl)?.only ?? currency) === currency;
 
 /** What the payment is for, within what banks accept. */
 export const paymentText = (text: string) =>

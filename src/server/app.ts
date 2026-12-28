@@ -17,11 +17,11 @@ import {
   payInput,
   payUrlInput,
   type SignInInfo,
-  settingsInput,
   stateInput,
   titleInput,
   topUpInput,
   treatInput,
+  waysInput,
 } from '../shared/api';
 import { parseBest } from '../shared/parse-receipt';
 import { auth, currentOwner } from './auth';
@@ -145,13 +145,14 @@ await app.register(async (scope) => {
   const me = (o: bons.Owner): Me => ({
     draftScope: createHmac('sha256', config.secret).update(`draft:${o.email}`).digest('base64url'),
     name: o.name,
-    ...bons.settings(o.email),
+    ways: bons.waysOf(o.email),
+    currencies: bons.currenciesOf(o.email),
     photos: config.photos,
     canSignOut: signIn.method !== 'none',
   });
   scope.get('/api/me', async (req) => me(req.owner));
   scope.put('/api/me', async (req) => {
-    bons.saveSettings(req.owner.email, settingsInput.parse(req.body));
+    bons.saveWays(req.owner.email, waysInput.parse(req.body).ways);
     return me(req.owner);
   });
   scope.get<{ Params: { bon: string } }>('/api/mine/:bon', async (req) => ({
@@ -175,11 +176,7 @@ await app.register(async (scope) => {
     return { ok: true };
   });
   scope.put<Params>('/api/bons/:id/pay-url', async (req) =>
-    bons.setPayUrl(
-      req.params.id,
-      z.object({ payUrl: payUrlInput }).parse(req.body).payUrl,
-      req.owner.email,
-    ),
+    bons.setPayUrl(req.params.id, z.object({ payUrl: payUrlInput }).parse(req.body).payUrl),
   );
   // The owner's part is done without anyone checking it, so only they can add someone to it.
   scope.post<Params>('/api/bons/:id/join', async (req) =>
@@ -232,7 +229,7 @@ if (existsSync(web)) {
   const page = readFileSync(resolve(web, 'index.html'), 'utf8')
     .replace(
       '<html lang="en">',
-      `<html lang="${config.language}" data-currencies="${config.currencies.join(' ')}" data-numbers="${config.numbers}">`,
+      `<html lang="${config.language}" data-currency="${config.currency}" data-numbers="${config.numbers}">`,
     )
     .replace(texts.en, texts[config.language]);
   const sendPage = (_req: FastifyRequest, reply: FastifyReply) =>
