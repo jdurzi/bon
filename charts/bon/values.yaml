@@ -4,7 +4,6 @@ env:
   OWNER_NAME: "" # guests see who they pay
   # DEFAULT_LANGUAGE: nl
   # PHOTOS: "off" # saves 700 MB of memory; then lower the limit below
-
 # Name of a Secret with the settings that are secret: OWNER_PASSWORD, or OIDC_CLIENT_SECRET.
 existingSecret: ""
 
