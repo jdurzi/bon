@@ -802,10 +802,10 @@ describe('API', () => {
   });
 
   it('rejects invalid payment links and keeps bills with old bad links readable', async () => {
-    const { saveWays } = await import('./bons');
+    const { savePaymentMethods } = await import('./bons');
     const invalid = { kind: 'link' as const, value: 'https://example.com:abc/pay', name: '' };
     expect((await call('PUT', '/api/me', { ways: [invalid] })).status).toBe(400);
-    saveWays(owners[0]!, [invalid]);
+    savePaymentMethods(owners[0]!, [invalid]);
     expect((await call('GET', '/api/bons')).status).toBe(200);
     expect((await call('GET', url)).status).toBe(200);
     expect((await bonNow()).ways.map((w) => w.value)).not.toContain(invalid.value);
@@ -951,8 +951,8 @@ describe('notifications', () => {
     await call('POST', `${url}/${group}/reopen`);
     await pay(group);
     await report(group, 'went-to-pay', old.revision);
-    const { guessPaid } = await import('./bons');
-    expect(guessPaid(Date.now() + 360000)).toEqual([]);
+    const { findPaymentReminders } = await import('./bons');
+    expect(findPaymentReminders(Date.now() + 360000)).toEqual([]);
     expect((await report(group, 'said-paid', old.revision)).body.error).toBe('changed');
     expect((await current(group)).saidPaid).toBe(false);
   });
@@ -964,11 +964,11 @@ describe('notifications', () => {
   });
 
   it('guesses after five minutes, unless the guest already said it', async () => {
-    const { guessPaid } = await import('./bons');
-    const { tell } = await import('./notices');
+    const { findPaymentReminders } = await import('./bons');
+    const { sendPaymentNotice } = await import('./notices');
     await listen(phone('phone'), jordan);
     const later = Date.now() + 6 * 60_000;
-    const guess = (now?: number) => Promise.all(guessPaid(now).map(tell));
+    const guess = (now?: number) => Promise.all(findPaymentReminders(now).map(sendPaymentNotice));
 
     const group = await ready();
     await guess(later);

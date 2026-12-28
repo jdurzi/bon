@@ -3,7 +3,7 @@ import { isCurrency } from './money';
 import { isLink } from './pay-link';
 import type { Bill } from './split';
 import { formats } from './way-formats';
-import type { PayWay, Way } from './ways';
+import type { PaymentMethod, PresentedPaymentMethod } from './ways';
 
 /** What a page needs. Guests only see the ways to pay once their amount is fixed. */
 export type BonView = Bill & {
@@ -14,7 +14,7 @@ export type BonView = Bill & {
   open: boolean;
   /** A link for this bill only, such as a Tikkie. */
   payUrl: string;
-  ways: PayWay[];
+  ways: PresentedPaymentMethod[];
   ownerName: string;
   token?: string;
 };
@@ -33,7 +33,7 @@ export type BonSummary = {
 export type Me = {
   draftScope: string;
   name: string;
-  ways: Way[];
+  ways: PaymentMethod[];
   /** What their bills can be in: the usual one first. */
   currencies: string[];
   photos: boolean;

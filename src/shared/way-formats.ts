@@ -2,7 +2,7 @@ import { electronicFormatIBAN, friendlyFormatIBAN, isValidIBAN } from 'ibantools
 import { type PhoneNumber, parsePhoneNumberFromString } from 'libphonenumber-js/mobile';
 import { regexes } from 'zod/v4/core';
 import { isLink, parseLink, serviceOf, tidyLink } from './pay-link';
-import type { PayWay, Way, WayKind } from './ways';
+import type { PaymentMethod, PaymentMethodKind, PresentedPaymentMethod } from './ways';
 
 type Format = {
   /** The one way it is stored, however it was typed. */
@@ -10,7 +10,9 @@ type Format = {
   isValid: (value: string) => boolean;
   /** Banks compare or show the name, so it does not go without one. */
   named?: true;
-  present: (value: string) => Omit<PayWay, keyof Way> & { value?: string };
+  present: (
+    value: string,
+  ) => Omit<PresentedPaymentMethod, keyof PaymentMethod> & { value?: string };
 };
 
 const link: Format = {
@@ -63,16 +65,19 @@ const text: Format = {
   present: (value) => ({ label: value, shown: value }),
 };
 
-export const formats: Record<WayKind, Format> = { link, iban, payid, text };
+export const formats: Record<PaymentMethodKind, Format> = { link, iban, payid, text };
 
-export const present = (way: Way): PayWay => ({ ...way, ...formats[way.kind].present(way.value) });
+export const present = (way: PaymentMethod): PresentedPaymentMethod => ({
+  ...way,
+  ...formats[way.kind].present(way.value),
+});
 
 /** The start of something Bon does know, so it waits for the rest. */
 const UNFINISHED = /^([a-z]{2}\d{2}[\sa-z\d]*|[\d\s()+.-]{1,16}|(https?:\/*)?[\w.-]*)$/i;
 
 /** What someone means with what they typed or pasted, or null when that is not clear yet. */
-export function recognise(typed: string, currency: string): Omit<Way, 'name'> | null {
-  const as = (kind: WayKind) => {
+export function recognise(typed: string, currency: string): Omit<PaymentMethod, 'name'> | null {
+  const as = (kind: PaymentMethodKind) => {
     const value = formats[kind].tidy(typed);
     return formats[kind].isValid(value) ? { kind, value } : null;
   };

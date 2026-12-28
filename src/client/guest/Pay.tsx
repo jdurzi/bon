@@ -3,7 +3,7 @@ import { Check, Copy, Pencil, Plus, X } from 'lucide-react';
 import { useState } from 'react';
 import type { BonView } from '../../shared/api';
 import { dueCents, hasPicks, members, slotCents, toppedUp, unclaimed } from '../../shared/split';
-import type { PayWay } from '../../shared/ways';
+import type { PresentedPaymentMethod } from '../../shared/ways';
 import { api } from '../api';
 import { ItemList, PaidBefore } from '../BillLines';
 import { putBon } from '../cache';
@@ -66,7 +66,7 @@ export function Pay({ bon, token, group }: { bon: BonView; token: string; group:
     }
     setTelling(false);
   };
-  const button = (way: PayWay, main: boolean) => (
+  const button = (way: PresentedPaymentMethod, main: boolean) => (
     <WayButton
       key={way.kind + way.value}
       way={way}

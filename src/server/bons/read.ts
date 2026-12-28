@@ -4,7 +4,7 @@ import { finished, personState } from '../../shared/split';
 import { db } from '../db';
 import { fail } from '../errors';
 import { claim, line, payerGroup, person, receipt } from '../schema';
-import { payWays } from './payment';
+import { guestPaymentMethods } from './payment';
 
 type Row = typeof receipt.$inferSelect;
 
@@ -22,7 +22,7 @@ function load(r: Row): BonView {
     currency: r.currency,
     open: r.open,
     payUrl: r.payUrl,
-    ways: payWays(r),
+    ways: guestPaymentMethods(r),
     ownerName: r.ownerName,
     token: r.token,
     lines: lines.map((l) => ({

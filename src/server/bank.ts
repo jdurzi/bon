@@ -2,7 +2,7 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { and, eq, isNotNull } from 'drizzle-orm';
-import type { Way } from '../shared/ways';
+import type { PaymentMethod } from '../shared/ways';
 import { config } from './config';
 import { db, sqlite } from './db';
 import { ownerSetting, receipt } from './schema';
@@ -32,7 +32,7 @@ const key = loadKey();
 const context = (email: string) => Buffer.from(`bon:bank:v1:${email}`);
 
 /** One authenticated record per owner. */
-export function encryptWays(email: string, ways: Way[]) {
+export function encryptWays(email: string, ways: PaymentMethod[]) {
   if (!ways.length) return null;
   const nonce = randomBytes(12);
   const cipher = createCipheriv('aes-256-gcm', key, nonce);
@@ -43,12 +43,12 @@ export function encryptWays(email: string, ways: Way[]) {
 
 type SingleIban = { iban: string; accountName: string };
 /** Until 1.4 an owner had one IBAN, and a payment link that was not encrypted. */
-const fromIban = ({ iban, accountName }: SingleIban): Way[] =>
+const fromIban = ({ iban, accountName }: SingleIban): PaymentMethod[] =>
   iban ? [{ kind: 'iban', value: iban, name: accountName }] : [];
-const fromLink = (payUrl: string): Way[] =>
+const fromLink = (payUrl: string): PaymentMethod[] =>
   payUrl ? [{ kind: 'link', value: payUrl, name: '' }] : [];
 
-export function decryptWays(email: string, value: string | null): Way[] {
+export function decryptWays(email: string, value: string | null): PaymentMethod[] {
   if (value === null) return [];
   try {
     if (!value.startsWith('v1:')) throw new Error();
@@ -59,7 +59,7 @@ export function decryptWays(email: string, value: string | null): Way[] {
     decipher.setAAD(context(email));
     decipher.setAuthTag(data.subarray(-16));
     const plain = Buffer.concat([decipher.update(data.subarray(12, -16)), decipher.final()]);
-    const stored: Way[] | SingleIban = JSON.parse(plain.toString('utf8'));
+    const stored: PaymentMethod[] | SingleIban = JSON.parse(plain.toString('utf8'));
     return Array.isArray(stored) ? stored : fromIban(stored);
   } catch {
     throw new Error(

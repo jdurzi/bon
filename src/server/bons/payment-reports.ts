@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, lt, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, lt } from 'drizzle-orm';
 import type { BonView } from '../../shared/api';
 import { dueCents, members } from '../../shared/split';
 import { db } from '../db';
@@ -17,14 +17,6 @@ export type PaymentNotice = {
   cents: number;
   currency: string;
 };
-
-/** For an amount nobody has said or heard anything about yet. */
-export const UNHEARD = {
-  revision: sql`${payerGroup.revision} + 1`,
-  wentAt: null,
-  saidPaid: false,
-  told: false,
-} as const;
 
 /** Marks this payment as told, and gives the notice the first time. */
 function once(kind: PaymentNotice['kind'], b: BonView, groupId: string): PaymentNotice | null {
@@ -73,7 +65,7 @@ export const sayPaid = (token: string, groupId: string, revision: number) =>
 
 const LONG_ENOUGH = 5 * 60_000;
 /** Whoever went to pay a while ago has probably done so, also when they did not come back to say it. */
-export const guessPaid = (now = Date.now()) =>
+export const findPaymentReminders = (now = Date.now()) =>
   db
     .select({ groupId: payerGroup.id, bonId: payerGroup.receiptId })
     .from(payerGroup)

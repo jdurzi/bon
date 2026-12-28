@@ -13,10 +13,10 @@ import {
 } from '../../shared/split';
 import { db } from '../db';
 import { fail } from '../errors';
-import { claim, payerGroup } from '../schema';
+import { claim } from '../schema';
 import { fixExtra, followOwner, hasOwner, startExtra } from './groups';
+import { updatePayment } from './payment-state';
 import { byId, byToken, groupOf, guestView } from './read';
-import { UNHEARD } from './said';
 
 export type ClaimChange = {
   lineId: string;
@@ -163,14 +163,9 @@ export const setTreat = (id: string, t: { lineId: string; personIds: string[]; o
           after,
           members(after, g.id).map((p) => p.id),
         );
-        db.update(payerGroup)
-          .set({
-            ...(amountCents !== g.amountCents ? UNHEARD : {}),
-            amountCents,
-            state: amountCents <= 0 || g.id === owner.groupId ? 'paid' : 'pending',
-          })
-          .where(eq(payerGroup.id, g.id))
-          .run();
+        const state = amountCents <= 0 || g.id === owner.groupId ? 'paid' : 'pending';
+        if (amountCents !== g.amountCents || state !== g.state)
+          updatePayment(g.id, { amountCents, state });
       }
       return byId(id);
     },

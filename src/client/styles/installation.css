@@ -1,0 +1,58 @@
+.install {
+  width: min(100%, 440px);
+  margin: 20px auto 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #fff;
+}
+.install > button:first-child {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  text-align: left;
+}
+.install img {
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px #fff3;
+}
+.notices {
+  cursor: pointer;
+}
+input[role="switch"] {
+  appearance: none;
+  flex: none;
+  width: 52px;
+  height: 32px;
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--edge);
+  transition: background-color 0.2s;
+}
+input[role="switch"]::before {
+  content: "";
+  display: block;
+  width: 24px;
+  height: 24px;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 1px 3px #0005;
+  transition: translate 0.3s var(--spring);
+}
+input[role="switch"]:checked {
+  background: var(--accent);
+}
+input[role="switch"]:checked::before {
+  background: var(--paper);
+  translate: 20px 0;
+}
+.said {
+  margin-top: 16px;
+}
+.install-steps li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 52px;
+}

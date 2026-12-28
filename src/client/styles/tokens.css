@@ -1,0 +1,52 @@
+/* Spacing runs on one scale: 4, 8, 12, 16, 24, 32. Parts of the bon are 32 apart, rows inside a part 12. */
+:root {
+  --cloth: #6e1f35;
+  --cloth-dark: #511425;
+  --paper: #fdfdfb;
+  --text: #1c1c1a;
+  --soft: #64645c;
+  --edge: #8c8c82;
+  --hair: #cfcfc6;
+  --faint: #ebebe4;
+  --wash: #f4f4ef;
+  --field: #fff;
+  --go: #ffb3c1;
+  --go-edge: #d9808f;
+  --on-go: #1c1c1a;
+  --off: #d6d6ce;
+  --on-off: #6b6b64;
+  --bad: #b3261e;
+  --bad-fill: #b3261e;
+  --bad-edge: #7c1712;
+  --accent: var(--cloth);
+  --focus: #1f63c4;
+  --ink: var(--text);
+  /** How much white a marker needs to stand out as a thin line. */
+  --lift: 0%;
+  --letters: "Gabarito Variable", system-ui, sans-serif;
+  --spring: cubic-bezier(0.34, 1.7, 0.5, 1);
+  --glide: cubic-bezier(0.22, 1, 0.36, 1);
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --cloth: #240b13;
+    --cloth-dark: #17060b;
+    --paper: #342a2d;
+    --text: #f6eeeb;
+    --soft: #bdafae;
+    --edge: #94858a;
+    --hair: #5d4f53;
+    --faint: #473b3e;
+    --wash: #43373a;
+    --field: #2a2124;
+    --go-edge: #b8687a;
+    --off: #4d4145;
+    --on-off: #a89a9c;
+    --bad: #ff9c92;
+    --bad-fill: #c2372d;
+    --accent: var(--go);
+    --focus: #8ab8ff;
+    --lift: 45%;
+  }
+}

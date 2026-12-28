@@ -4,7 +4,7 @@ import { useCopy } from '../i18n';
 import { storage } from '../storage';
 import { useFail, useToast } from '../toasts';
 
-const WANTED = 'notices';
+const NOTICE_OWNER = 'notices';
 
 /** An iPhone only offers this to an app on the home screen; in Safari itself there is nothing to switch. */
 const isPossible =
@@ -35,8 +35,8 @@ const inTime = (work: Promise<void>) =>
 
 /** For signing out too: afterwards this phone hears nothing about these bills. */
 export async function stopNotices(scope: string) {
-  if (!isPossible || storage.get(WANTED) !== scope) return;
-  storage.drop(WANTED);
+  if (!isPossible || storage.get(NOTICE_OWNER) !== scope) return;
+  storage.drop(NOTICE_OWNER);
   const subscription = await current();
   if (!subscription) return;
   const { endpoint } = subscription;
@@ -49,7 +49,7 @@ export function useKeepNotices(pushKey: string | null, scope?: string) {
   const { lang } = useCopy();
   useEffect(() => {
     if (!pushKey || !isPossible || !scope) return;
-    const owner = storage.get(WANTED);
+    const owner = storage.get(NOTICE_OWNER);
     if (!owner) return;
     // A previous owner or the old device-wide preference cannot grant consent.
     if (owner !== scope) {
@@ -66,7 +66,8 @@ export function useNotices(pushKey: string | null, scope: string) {
   const toast = useToast();
   const fail = useFail();
   const [on, setOn] = useState(
-    () => isPossible && Notification.permission === 'granted' && storage.get(WANTED) === scope,
+    () =>
+      isPossible && Notification.permission === 'granted' && storage.get(NOTICE_OWNER) === scope,
   );
   if (!pushKey || !isPossible) return null;
   const turnOn = async () => {
@@ -75,7 +76,7 @@ export function useNotices(pushKey: string | null, scope: string) {
       return setOn(false);
     }
     await inTime(register(pushKey, lang));
-    storage.set(WANTED, scope);
+    storage.set(NOTICE_OWNER, scope);
   };
   const toggle = () => {
     setOn(!on);

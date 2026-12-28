@@ -5,7 +5,7 @@ import { type Group, hasPicks, members, owed } from '../../shared/split';
 import { db } from '../db';
 import { fail } from '../errors';
 import { claim, payerGroup, person } from '../schema';
-import { UNHEARD } from './said';
+import { updatePayment } from './payment-state';
 
 export function dropEmptyGroups(b: BonView) {
   const used = new Set(
@@ -30,12 +30,7 @@ export function settleOwner(b: BonView) {
     b,
     (group ? members(b, group.id) : [o]).map((p) => p.id),
   );
-  if (group)
-    return void db
-      .update(payerGroup)
-      .set({ state: 'paid', amountCents })
-      .where(eq(payerGroup.id, group.id))
-      .run();
+  if (group) return updatePayment(group.id, { state: 'paid', amountCents });
   const id = randomUUID();
   db.insert(payerGroup).values({ id, receiptId: b.id, state: 'paid', amountCents }).run();
   db.update(person).set({ groupId: id }).where(eq(person.id, o.id)).run();
@@ -50,8 +45,7 @@ export function followOwner(b: BonView) {
     b,
     members(b, g.id).map((p) => p.id),
   );
-  if (amountCents !== g.amountCents)
-    db.update(payerGroup).set({ amountCents }).where(eq(payerGroup.id, g.id)).run();
+  if (amountCents !== g.amountCents) updatePayment(g.id, { state: g.state, amountCents });
 }
 
 export const hasOwner = (b: BonView, groupId: string) => members(b, groupId).some((p) => p.owner);
@@ -76,8 +70,5 @@ export function fixExtra(after: BonView, before: Group) {
     members(after, before.id).map((p) => p.id),
   );
   if (amountCents <= paidCents) throw fail('nothing');
-  db.update(payerGroup)
-    .set({ state: 'pending', amountCents, paidCents, ...UNHEARD })
-    .where(eq(payerGroup.id, before.id))
-    .run();
+  updatePayment(before.id, { state: 'pending', amountCents, paidCents });
 }

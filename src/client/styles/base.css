@@ -1,0 +1,170 @@
+* {
+  box-sizing: border-box;
+}
+html {
+  background: var(--cloth);
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  background: var(--cloth);
+  color: var(--text);
+  font: 400 17px / 1.35 var(--letters);
+}
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+button:disabled {
+  cursor: default;
+}
+a {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+/* Whatever you press gives way at once, and springs back when you let go. */
+:is(
+  .chip,
+  .slot,
+  .name,
+  .icon-btn,
+  .plain,
+  .quiet,
+  .outline,
+  .amount,
+  .who,
+  .sources button,
+  .photos button,
+  .stepper button,
+  .install button
+) {
+  transition:
+    scale 0.35s var(--spring),
+    background-color 0.18s,
+    border-color 0.18s,
+    color 0.18s,
+    opacity 0.18s;
+}
+:is(
+  .chip,
+  .slot,
+  .name,
+  .icon-btn,
+  .plain,
+  .quiet,
+  .outline,
+  .amount,
+  .who,
+  .sources button,
+  .photos button,
+  .stepper button,
+  .install button
+):active:not(:disabled) {
+  scale: 0.95;
+  transition-duration: 0s;
+}
+:is(.slot, .icon-btn, .stepper button):active:not(:disabled),
+.item:active:not(:disabled) .slot {
+  scale: 0.86;
+}
+.item .slot {
+  transition: scale 0.35s var(--spring);
+}
+input,
+textarea {
+  border: 0;
+  background: none;
+  border-radius: 0;
+  min-width: 0;
+  padding: 0;
+}
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.sheet:focus-visible {
+  outline: none;
+}
+.on-table:focus-visible,
+.bar :focus-visible {
+  outline-color: #fff;
+}
+h1,
+h2,
+p,
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+}
+ul,
+ol {
+  list-style: none;
+}
+small {
+  display: block;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--soft);
+}
+.num {
+  font-family: "DM Mono", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+.num small {
+  font-family: var(--letters);
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.faint {
+  color: var(--soft);
+}
+.warn {
+  color: var(--bad);
+}
+
+.table {
+  min-height: 100dvh;
+  padding: max(8px, env(safe-area-inset-top)) 12px calc(128px + env(safe-area-inset-bottom));
+  overflow-x: clip;
+}
+.top {
+  width: min(100%, 440px);
+  margin: 0 auto 4px;
+  display: flex;
+  justify-content: flex-end;
+  height: 48px;
+}
+.start {
+  margin-right: auto;
+}
+.icon-btn {
+  width: 44px;
+  height: 44px;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border-radius: 6px;
+}
+.on-table {
+  color: #fff;
+}

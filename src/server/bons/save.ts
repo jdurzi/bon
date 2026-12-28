@@ -5,11 +5,11 @@ import { anyLocked } from '../../shared/split';
 import { config } from '../config';
 import { db } from '../db';
 import { fail } from '../errors';
-import { claim, line, payerGroup, person, receipt } from '../schema';
+import { claim, line, person, receipt } from '../schema';
 import { dropEmptyGroups, settleOwner } from './groups';
 import { checkBillLink } from './payment';
+import { resetBillPayments } from './payment-state';
 import { byId, type Owner } from './read';
-import { UNHEARD } from './said';
 
 export const save = (id: string | null, input: BonInput, owner: Owner) =>
   db.transaction(
@@ -32,11 +32,7 @@ export const save = (id: string | null, input: BonInput, owner: Owner) =>
         if (!input.people.some((p) => !p.owner)) throw fail('bad');
       }
       // Only the owner's own part can be fixed here; it is worked out again below, whoever is left in it.
-      if (before)
-        db.update(payerGroup)
-          .set({ state: 'picking', amountCents: null, paidCents: 0, ...UNHEARD })
-          .where(eq(payerGroup.receiptId, before.id))
-          .run();
+      if (before) resetBillPayments(before.id);
       const bonId = id ?? randomUUID();
       const { title, totalCents, payUrl } = input;
       const head = { title, totalCents, currency, payUrl, open };

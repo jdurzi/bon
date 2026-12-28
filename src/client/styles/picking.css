@@ -1,0 +1,209 @@
+/* Picking. The left column always holds what you tap: a circle, or how many there are. */
+.picks {
+  margin-top: 24px;
+  border-top: 2px dashed var(--hair);
+}
+.pick {
+  position: relative;
+  background: var(--paper);
+  padding: 6px 0;
+}
+.pick + .pick {
+  border-top: 1px solid var(--hair);
+}
+.item {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  column-gap: 12px;
+  align-items: center;
+  width: 100%;
+  min-height: 60px;
+  padding: 6px 0;
+  text-align: left;
+}
+.count {
+  font-size: 19px;
+  font-weight: 500;
+  text-align: center;
+}
+.item .avatars {
+  margin-top: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.item .slot .avatars {
+  margin: 0;
+  flex-wrap: nowrap;
+}
+.item:disabled .what {
+  color: var(--soft);
+}
+.pick[data-mine="true"] .what {
+  color: var(--text);
+}
+.slot {
+  width: 48px;
+  height: 48px;
+  border: 2px dashed var(--edge);
+  border-radius: 24px;
+  display: inline-grid;
+  place-items: center;
+  color: var(--text);
+  flex: none;
+}
+.slot[data-taken="true"] {
+  border: 2px solid var(--hair);
+}
+.slot[data-mine="true"] {
+  border: 2px solid color-mix(in srgb, var(--ink), #fff var(--lift));
+}
+.slot > svg {
+  animation: pop 0.3s var(--spring);
+}
+@keyframes pop {
+  from {
+    scale: 0.3;
+  }
+}
+.slot[data-locked="true"]:not([data-mine="true"]) {
+  border-color: transparent;
+  color: var(--soft);
+}
+.slot:has(.small) {
+  width: auto;
+  min-width: 48px;
+  padding: 0 6px;
+}
+.item .slot:has(.small) {
+  width: 48px;
+  padding: 0;
+}
+.item .slot .small {
+  width: 22px;
+  height: 22px;
+  font-size: 11px;
+}
+.item .slot .avatars > span + span {
+  margin-left: -5px;
+}
+.slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 2px 0 12px;
+}
+.split {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0 12px;
+}
+.pick .split {
+  padding: 8px 0 12px 60px;
+}
+
+/* A marker stroke: drawn left to right when something becomes yours. */
+.mark {
+  background:
+    linear-gradient(
+      color-mix(
+          in srgb,
+          color-mix(in srgb, var(--ink), #fff calc(var(--lift) / 2)) 30%,
+          transparent
+        )
+        0 0
+    )
+    0 60% / 0 84% no-repeat;
+  transition: background-size 0.28s cubic-bezier(0.3, 0.8, 0.4, 1);
+  padding: 2px 5px;
+  margin-left: -5px;
+  border-radius: 3px 8px 4px 7px / 6px 3px 8px 4px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+[data-mine="true"] > .item .mark {
+  background-size: 100% 84%;
+}
+
+.avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: #fff;
+  display: inline-grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 16px;
+  box-shadow: 0 0 0 2px var(--paper);
+  flex: none;
+  animation: pop 0.32s var(--spring);
+}
+.avatar.small {
+  width: 26px;
+  height: 26px;
+  font-size: 13px;
+}
+.avatars {
+  display: inline-flex;
+  flex: none;
+}
+.avatars > span + span {
+  margin-left: -4px;
+}
+.chip {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 2px solid var(--hair);
+  border-radius: 22px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.chip[aria-pressed="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+.chip:disabled {
+  opacity: 0.4;
+}
+
+.names {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 20px;
+}
+.names[data-long="true"] {
+  grid-template-columns: 1fr;
+}
+.name {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 8px 12px;
+  border: 2px solid var(--hair);
+  border-radius: 8px;
+  font-size: 18px;
+  font-weight: 600;
+  text-align: left;
+  min-width: 0;
+}
+.name[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--ink), #fff var(--lift));
+  background: color-mix(in srgb, var(--ink) calc(14% + var(--lift) / 2), var(--paper));
+}
+.name .avatar {
+  box-shadow: none;
+}
+.hint {
+  text-align: center;
+  color: var(--soft);
+  margin-top: 4px;
+  text-wrap: balance;
+}
