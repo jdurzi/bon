@@ -1,13 +1,16 @@
 import { ArrowRight } from 'lucide-react';
 import { useRef } from 'react';
 import { useCopy } from '../i18n';
-import { formatCents, symbol } from '../money';
+import { formatCents, symbolOf } from '../money';
 import { Paper, Rule } from '../ui';
+import { CurrencyPicker } from './CurrencyPicker';
 import { Steps } from './Steps';
 import type { StepProps } from './step';
+import { TitleField } from './TitleField';
 
 /** One plain amount for everyone. */
-export function AmountStep({ draft, checked, update, busy, onNext, footer }: StepProps) {
+export function AmountStep(props: StepProps) {
+  const { draft, checked, update, busy, onNext, footer } = props;
   const { t } = useCopy();
   const amount = useRef<HTMLInputElement>(null);
   const { totalCents } = checked;
@@ -15,25 +18,32 @@ export function AmountStep({ draft, checked, update, busy, onNext, footer }: Ste
     <>
       <Paper>
         <header className="head">
-          <Steps step={0} />
-          <input
-            className="title-field"
-            aria-label={t.title}
-            placeholder={t.title}
+          <Steps step={0} count={props.steps} />
+          <TitleField
             value={draft.title}
-            maxLength={60}
+            onChange={(title) => update({ title })}
+            onEnter={() => amount.current?.focus()}
             autoFocus
-            onChange={(e) => update({ title: e.target.value })}
-            onKeyDown={(e) => e.key === 'Enter' && amount.current?.focus()}
           />
         </header>
         <Rule />
-        <label className="plain-amount">
-          <span className="currency">{symbol}</span>
+        <div className="plain-amount">
+          <span className="currency">
+            {props.currencies.length > 1 ? (
+              <CurrencyPicker
+                value={draft.currency}
+                options={props.currencies}
+                onChange={props.onCurrency}
+              />
+            ) : (
+              symbolOf(draft.currency)
+            )}
+          </span>
           <input
             ref={amount}
             className="num"
             inputMode="decimal"
+            enterKeyHint="done"
             aria-label={t.amount}
             placeholder={formatCents(0)}
             value={draft.total}
@@ -42,7 +52,7 @@ export function AmountStep({ draft, checked, update, busy, onNext, footer }: Ste
             onChange={(e) => update({ total: e.target.value.replace(/[^\d.,]/g, '') })}
             onBlur={() => totalCents !== null && update({ total: formatCents(totalCents) })}
           />
-        </label>
+        </div>
         {footer}
       </Paper>
       <div className="bar">

@@ -1,6 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, Check } from 'lucide-react';
-import { AnimatePresence } from 'motion/react';
 import { type RefObject, useRef, useState } from 'react';
 import type { BonView } from '../../shared/api';
 import {
@@ -19,8 +18,9 @@ import { api } from '../api';
 import { Cost, ItemList, Treat } from '../BillLines';
 import { putBon } from '../cache';
 import { useCopy } from '../i18n';
+import { Sheet } from '../Sheet';
 import { useFail } from '../toasts';
-import { Amount, Avatars, names, Paper, Section, Sheet } from '../ui';
+import { Amount, Avatars, names, Paper, Section } from '../ui';
 import { PayForOthers } from './PayForOthers';
 import { type OnClaim, PickLine } from './PickLine';
 
@@ -145,11 +145,9 @@ export function Pick({
           <p>{t.pick}</p>
         </header>
         <ul className="picks">
-          <AnimatePresence initial={false}>
-            {own.map((l) => (
-              <PickLine key={l.id} bon={bon} line={l} us={us} onClaim={claim} />
-            ))}
-          </AnimatePresence>
+          {own.map((l) => (
+            <PickLine key={l.id} bon={bon} line={l} us={us} onClaim={claim} />
+          ))}
         </ul>
         {shared.length > 0 && (
           <Section title={t.table}>
@@ -208,7 +206,7 @@ export function Pick({
         </button>
         <div className="bar-sum">
           <span>{us.length > 1 ? t.yours : t.you}</span>
-          <Amount cents={total} />
+          <Amount cents={total} currency={bon.currency} />
         </div>
         <button
           type="button"
@@ -225,7 +223,7 @@ export function Pick({
           <ItemList bon={bon} ids={ids} />
           <div className="line sum big">
             <span>{t.total}</span>
-            <Amount cents={total} />
+            <Amount cents={total} currency={bon.currency} />
           </div>
           {!empty && stillPicking.length > 0 && (
             <p className="wait">

@@ -2,12 +2,13 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import type { BonInput } from '../../shared/api';
 import { anyLocked } from '../../shared/split';
+import { config } from '../config';
 import { db } from '../db';
 import { fail } from '../errors';
 import { claim, line, payerGroup, person, receipt } from '../schema';
 import { dropEmptyGroups, settleOwner } from './groups';
-import { rememberPayUrl, transferTo } from './payment';
 import { byId, type Owner } from './read';
+import { UNHEARD } from './said';
 
 export const save = (id: string | null, input: BonInput, owner: Owner) =>
   db.transaction(
@@ -19,6 +20,7 @@ export const save = (id: string | null, input: BonInput, owner: Owner) =>
         throw fail('bad');
       if (input.people.filter((p) => p.owner).length > 1) throw fail('bad');
       const open = input.publish || !!before?.open;
+      const currency = input.currency ?? before?.currency ?? config.currency;
       if (open) {
         if (
           !input.lines.length ||
@@ -26,17 +28,16 @@ export const save = (id: string | null, input: BonInput, owner: Owner) =>
         )
           throw fail('sum');
         if (!input.people.some((p) => !p.owner)) throw fail('bad');
-        if (!input.payUrl && !transferTo(owner.email)) throw fail('bad');
-        rememberPayUrl(owner.email, input.payUrl);
       }
       // Only the owner's own part can be fixed here; it is worked out again below, whoever is left in it.
       if (before)
         db.update(payerGroup)
-          .set({ state: 'picking', amountCents: null, paidCents: 0 })
+          .set({ state: 'picking', amountCents: null, paidCents: 0, ...UNHEARD })
           .where(eq(payerGroup.receiptId, before.id))
           .run();
       const bonId = id ?? randomUUID();
-      const head = { title: input.title, totalCents: input.totalCents, payUrl: input.payUrl, open };
+      const { title, totalCents, payUrl } = input;
+      const head = { title, totalCents, currency, payUrl, open };
       if (before) db.update(receipt).set(head).where(eq(receipt.id, bonId)).run();
       else
         db.insert(receipt)

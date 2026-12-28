@@ -11,6 +11,7 @@ type DraftPerson = BonInput['people'][number];
 export type Draft = {
   title: string;
   total: string;
+  currency: string;
   lines: DraftLine[];
   people: DraftPerson[];
   payUrl: string;
@@ -54,9 +55,10 @@ export function startDraft(me: Me, bon?: BonView): Draft {
     return {
       title: '',
       total: '',
+      currency: me.currencies[0]!,
       lines: [],
       people: [{ id: crypto.randomUUID(), name: me.name, color: 0, owner: true }],
-      payUrl: me.payUrl,
+      payUrl: '',
       simple: false,
     };
   const [first] = bon.lines;
@@ -64,6 +66,7 @@ export function startDraft(me: Me, bon?: BonView): Draft {
     ...fromBon(bon),
     title: bon.title,
     total: formatCents(bon.totalCents),
+    currency: bon.currency,
     payUrl: bon.payUrl,
     simple: bon.lines.length === 1 && !!first?.table && first.name === bon.title,
   };
@@ -159,4 +162,10 @@ export function draftsFor(scope: string) {
     set: (id: string | undefined, draft: Draft) => storage.set(key(id), JSON.stringify(draft)),
     drop: (id?: string) => storage.drop(key(id)),
   };
+}
+
+/** The next new bill, or the one that was being made, in this currency. */
+export function startIn(me: Me, currency: string) {
+  const drafts = draftsFor(me.draftScope);
+  drafts.set(undefined, { ...startDraft(me), ...drafts.get(), currency });
 }

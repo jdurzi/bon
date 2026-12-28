@@ -11,7 +11,14 @@ export const path = {
   },
 };
 export function go(path: string, replace = false) {
-  history[replace ? 'replaceState' : 'pushState'](null, '', path);
+  // Every entry remembers the page before it.
+  if (replace) history.replaceState(history.state, '', path);
+  else history.pushState(location.pathname, '', path);
   scrollTo(0, 0);
   ping();
+}
+/** Really goes back when that leads there, so swiping back never returns to a page you left. */
+export function back(path: string) {
+  if (history.state === path) history.back();
+  else go(path, true);
 }

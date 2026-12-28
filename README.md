@@ -19,11 +19,15 @@ Bon is a self-hosted web app for splitting bills. Scan a receipt, share the link
 - OCR runs on your own server instead of through an LLM. Photos are not stored
 - Share items between people, or pay as a couple
 - bunq (EUR) and Revolut links open with the amount filled in. With Tikkie and other links, guests copy the amount
-- Optional IBAN for bank transfers, encrypted in the database
+- IBAN, PayID or any other payment instructions, encrypted in the database
+- A currency per bill
+- Installable on the home screen on iOS and Android
+- Light and dark mode
+- Optional notifications when a guest says they paid
 - Password sign-in for a single user, or OIDC for multiple users who each see only their own bills
 - English and Dutch
 
-Bon does not detect payments. You confirm them yourself.
+Bon does not detect payments. Guests can tell you they paid, and you confirm it yourself.
 
 ## Installation
 

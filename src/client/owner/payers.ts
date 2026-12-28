@@ -17,6 +17,7 @@ export type Payer = {
   cents: number /** Paid before something was added. */;
   before: number | null;
   received: number;
+  saidPaid: boolean;
 };
 
 export function payers(bon: BonView): Payer[] {
@@ -43,6 +44,7 @@ export function payers(bon: BonView): Payer[] {
             )),
       before: g?.state === 'pending' && toppedUp(bon, g.id) ? g.paidCents : null,
       received: g ? receivedCents(g) : 0,
+      saidPaid: !!g?.saidPaid,
     });
   }
   const order = { pending: 0, picking: 1, paid: 2 };

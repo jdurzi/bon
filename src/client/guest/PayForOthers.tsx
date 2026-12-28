@@ -13,7 +13,8 @@ import {
 } from '../../shared/split';
 import { Cost, hadBy, type OnTreat, TreatList } from '../BillLines';
 import { useCopy } from '../i18n';
-import { ink, Sheet } from '../ui';
+import { Sheet } from '../Sheet';
+import { ink } from '../ui';
 
 /** The exception, kept out of the way: first who, then what. */
 export function PayForOthers({

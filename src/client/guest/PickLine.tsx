@@ -1,5 +1,4 @@
 import { Check, Lock, Plus } from 'lucide-react';
-import { motion } from 'motion/react';
 import type { BonView } from '../../shared/api';
 import {
   hasSlot,
@@ -16,6 +15,7 @@ import {
 import { Cost, Treat } from '../BillLines';
 import { useCopy } from '../i18n';
 import { formatCents } from '../money';
+import { pullAway, useLeave } from '../motion';
 import { Avatars, ink } from '../ui';
 
 /** free: any piece nobody has; which one is up to the server. */
@@ -39,6 +39,7 @@ export function PickLine({
   onClaim: OnClaim;
 }) {
   const { t } = useCopy();
+  const row = useLeave<HTMLLIElement>(pullAway);
   const ids = us.map((p) => p.id);
   const slots = slotsOf(line).filter((s) => !slotPaid(bon, line, s));
   const isMine = (s: number) => hasSlot(bon, line, s, ids);
@@ -69,13 +70,7 @@ export function PickLine({
         )
       : [];
   return (
-    <motion.li
-      className="pick"
-      style={ink(us[0]!.color)}
-      data-mine={mine}
-      exit={{ x: '110%', rotate: 3, height: 0, zIndex: 1 }}
-      transition={{ duration: 0.45, ease: 'easeIn', height: { delay: 0.35, duration: 0.2 } }}
-    >
+    <li ref={row} className="pick" style={ink(us[0]!.color)} data-mine={mine}>
       <button
         type="button"
         className="item"
@@ -161,6 +156,6 @@ export function PickLine({
           })}
         </div>
       ))}
-    </motion.li>
+    </li>
   );
 }

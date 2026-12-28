@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useCopy } from '../i18n';
-import { Sheet } from '../ui';
+import { Sheet } from '../Sheet';
 
 /** Once someone's amount is fixed, the title is all that can still change. */
 export function TitleSheet(props: {

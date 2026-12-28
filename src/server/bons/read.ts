@@ -4,7 +4,7 @@ import { finished, personState } from '../../shared/split';
 import { db } from '../db';
 import { fail } from '../errors';
 import { claim, line, payerGroup, person, receipt } from '../schema';
-import { transferTo } from './payment';
+import { payWays } from './payment';
 
 type Row = typeof receipt.$inferSelect;
 
@@ -19,9 +19,10 @@ function load(r: Row): BonView {
     id: r.id,
     title: r.title,
     totalCents: r.totalCents,
+    currency: r.currency,
     open: r.open,
     payUrl: r.payUrl,
-    transfer: transferTo(r.ownerEmail),
+    ways: payWays(r),
     ownerName: r.ownerName,
     token: r.token,
     lines: lines.map((l) => ({
@@ -49,6 +50,7 @@ function load(r: Row): BonView {
         state: payerGroup.state,
         amountCents: payerGroup.amountCents,
         paidCents: payerGroup.paidCents,
+        saidPaid: payerGroup.saidPaid,
       })
       .from(payerGroup)
       .where(eq(payerGroup.receiptId, r.id))
@@ -100,7 +102,7 @@ export function guestView(b: BonView, groupId?: string): BonView {
   const { token: _token, ...rest } = b;
   const mine = b.groups.find((g) => g.id === groupId);
   const fixed = !!mine && mine.state !== 'picking';
-  return { ...rest, payUrl: fixed ? b.payUrl : '', transfer: fixed ? b.transfer : null };
+  return { ...rest, payUrl: '', ways: fixed ? b.ways : [] };
 }
 
 export const groupOf = (b: BonView, groupId: string) => {
@@ -123,6 +125,7 @@ export function list(email: string): BonSummary[] {
         id: r.id,
         title: r.title,
         totalCents: r.totalCents,
+        currency: r.currency,
         open: r.open,
         createdAt: r.createdAt,
         paid: states.filter((s) => s === 'paid').length,

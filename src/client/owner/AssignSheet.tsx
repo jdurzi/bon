@@ -3,7 +3,8 @@ import type { BonView } from '../../shared/api';
 import { type Line, personState, slotCents, unclaimed } from '../../shared/split';
 import { useCopy } from '../i18n';
 import { formatCents } from '../money';
-import { ink, names, Sheet } from '../ui';
+import { Sheet } from '../Sheet';
+import { ink, names } from '../ui';
 
 /** Gives what nobody picked to someone, one piece at a time, until there is nothing left. */
 export function AssignSheet(props: {

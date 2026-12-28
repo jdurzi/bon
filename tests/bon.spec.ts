@@ -1,11 +1,17 @@
-import { type Browser, expect, type Page, test } from '@playwright/test';
+import { type Browser, expect, type Page } from '@playwright/test';
+import { test } from './server';
 
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name });
 
-const linkField = (page: Page) => page.getByRole('textbox', { name: 'Payment link' });
+const wayField = (page: Page) => page.getByRole('textbox', { name: 'Where should they pay you?' });
 
 /** The owner's own phone: makes a bon and returns the link for the guests. */
-async function makeBon(page: Page, fill: () => Promise<void>, people: string[], payUrl: string) {
+async function makeBon(
+  page: Page,
+  fill: () => Promise<void>,
+  people: string[],
+  way: string | null,
+) {
   await page.goto('/new');
   await fill();
   await button(page, 'Next').click();
@@ -14,8 +20,11 @@ async function makeBon(page: Page, fill: () => Promise<void>, people: string[], 
     await button(page, 'Add').click();
   }
   await button(page, 'Next').click();
-  await linkField(page).fill(payUrl);
-  await button(page, 'Share').click();
+  if (way === null) await button(page, 'Not now').click();
+  else {
+    await wayField(page).fill(way);
+    await button(page, 'Share').click();
+  }
   await expect(
     button(page, 'My items')
       .or(page.getByRole('link', { name: 'My items' }))
@@ -57,7 +66,7 @@ Total 47,00`;
   await button(guests, 'Steak 1: free').click();
   await guests.getByRole('button', { name: 'Pay', exact: true }).click();
   await button(guests, 'Looks right').click();
-  const pay = guests.getByRole('link', { name: 'Pay now' });
+  const pay = guests.getByRole('link', { name: /^Pay with/ });
   await expect(pay).toHaveAttribute('href', /bunq\.me\/example\?amount=20\.00&description=Anna/);
   await page.reload();
 
@@ -93,8 +102,9 @@ test('one amount: guests go straight to paying', async ({ page, browser }) => {
   const link = await makeBon(
     page,
     async () => {
-      await button(page, 'Amount').click();
+      await button(page, 'Just the total').click();
       await page.getByLabel('What was it for?').fill('Cinema');
+      await expect(page.getByLabel('Currency')).toHaveCount(0); // there is nothing to choose
       await page.getByRole('textbox', { name: 'Amount' }).fill('45');
     },
     ['Anna', 'Bram'],
@@ -107,30 +117,45 @@ test('one amount: guests go straight to paying', async ({ page, browser }) => {
   await expect(open).toHaveAttribute('href', 'https://tikkie.me/pay/example');
 });
 
-test('my own payment link is filled in, and one Tikkie leaves it alone', async ({ page }) => {
-  await page.goto('/');
-  await button(page, 'Settings').click();
-  await linkField(page).fill('bunq.me/myname');
-  await button(page, 'Save').click();
-  await expect(page.getByRole('dialog')).toBeHidden();
+test('Bon asks how to be paid once, and a Tikkie is for one bill', async ({ page }) => {
+  const bill = async () => {
+    await button(page, 'Just the total').click();
+    await page.getByLabel('What was it for?').fill('Cake');
+    await page.getByRole('textbox', { name: 'Amount' }).fill('20');
+  };
+  await makeBon(page, bill, ['Anna'], 'https://tikkie.me/pay/example');
+  await makeBon(page, bill, ['Anna'], 'bunq.me/myname');
+
+  // From now on the bill is shared straight after the people.
   await page.goto('/new');
-  await button(page, 'Amount').click();
-  await page.getByLabel('What was it for?').fill('Cake');
-  await page.getByRole('textbox', { name: 'Amount' }).fill('20');
+  await bill();
   await button(page, 'Next').click();
   await page.getByLabel('Name', { exact: true }).fill('Anna');
   await button(page, 'Add').click();
-  await button(page, 'Next').click();
-  await expect(linkField(page)).toHaveValue('https://bunq.me/myname');
-  await linkField(page).fill('https://tikkie.me/pay/example');
   await button(page, 'Share').click();
-  await expect(
-    button(page, 'My items')
-      .or(page.getByRole('link', { name: 'My items' }))
-      .or(page.getByText('Still to pay'))
-      .first(),
-  ).toBeVisible();
-  expect((await (await page.request.get('/api/me')).json()).payUrl).toBe('https://bunq.me/myname');
+  await page.waitForURL(/[0-9a-f-]{36}$/);
+
+  await button(page, 'How you get paid').click();
+  await expect(page.getByRole('dialog')).toContainText('bunq.me/myname');
+  await expect(page.getByRole('dialog')).not.toContainText('Tikkie');
+  await button(page, /^bunq/).click();
+  await button(page, 'Remove').click();
+  await expect(button(page, /^bunq/)).toHaveCount(0);
+  await page.getByRole('dialog').getByRole('button', { name: 'Undo' }).click();
+  await expect(button(page, /^bunq/)).toBeVisible();
+});
+
+test('a bill can be shared without saying how to pay', async ({ page, browser }) => {
+  const fill = async () => {
+    await button(page, 'Just the total').click();
+    await page.getByLabel('What was it for?').fill('Cake');
+    await page.getByRole('textbox', { name: 'Amount' }).fill('20');
+  };
+  const link = await makeBon(page, fill, ['Anna'], null);
+  const anna = await openAs(browser, link, 'Anna');
+  await expect(anna.getByText('You pay Jordan')).toBeVisible();
+  await expect(button(anna, 'Copy € 10.00')).toBeVisible();
+  await expect(anna.getByRole('link')).toHaveCount(0);
 });
 
 test('a guest link shows nothing of the owner, and other languages work', async ({
@@ -140,7 +165,7 @@ test('a guest link shows nothing of the owner, and other languages work', async 
   const link = await makeBon(
     page,
     async () => {
-      await button(page, 'Amount').click();
+      await button(page, 'Just the total').click();
       await page.getByLabel('What was it for?').fill('Lunch');
       await page.getByRole('textbox', { name: 'Amount' }).fill('30');
     },
@@ -156,37 +181,92 @@ test('a guest link shows nothing of the owner, and other languages work', async 
   await expect(guest.getByRole('heading', { name: 'Wie ben je?' })).toBeVisible();
 });
 
-test('an IBAN next to the link, with everything ready to copy', async ({ page }) => {
-  // Settings belong to the owner, and other tests run at the same time.
-  await page.route('**/api/b/**', async (route) => {
-    const response = await route.fetch();
-    const body = await response.json();
-    const transfer = { iban: 'NL91ABNA0417164300', name: 'J. Example' };
-    await route.fulfill({ response, json: { ...body, transfer } });
-  });
-  const link = await makeBon(
-    page,
-    async () => {
-      await button(page, 'Amount').click();
-      await page.getByLabel('What was it for?').fill('Dinner');
-      await page.getByRole('textbox', { name: 'Amount' }).fill('45');
-    },
-    ['Anna', 'Bram'],
-    'https://revolut.me/example',
-  );
+test('an IBAN next to the link, ready to copy', async ({ page, baseURL }) => {
+  const iban = { kind: 'iban', value: 'NL91ABNA0417164300', name: 'J. Example' };
+  await page.request.put('/api/me', { data: { ways: [iban] }, headers: { origin: baseURL! } });
+  await page.goto('/');
+  await button(page, 'Settings').click();
+  await button(page, 'Add').click();
+  await page.getByRole('textbox').fill('revolut.me/example');
+  await button(page, 'Save').click();
+  await expect(button(page, /^Revolut/)).toBeVisible();
+  await page.goto('/new');
+  await button(page, 'Just the total').click();
+  await page.getByLabel('What was it for?').fill('Dinner');
+  await page.getByRole('textbox', { name: 'Amount' }).fill('45');
+  await button(page, 'Next').click();
+  for (const name of ['Anna', 'Bram']) {
+    await page.getByLabel('Name', { exact: true }).fill(name);
+    await button(page, 'Add').click();
+  }
+  await button(page, 'Share').click();
+  await page.waitForURL(/[0-9a-f-]{36}$/);
+  const bon = await page.request.get(`/api/bons${new URL(page.url()).pathname}`);
+
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-  await page.goto(link);
+  await page.goto(`/b/${(await bon.json()).token}`);
   await button(page, 'Jordan').click(); // the owner's own phone, but now for Anna
   await button(page, 'Anna').click();
   await button(page, 'Next').click();
-  await expect(page.getByRole('link', { name: 'Pay now' })).toHaveAttribute(
+  await expect(page.getByRole('link', { name: 'Pay with Revolut' })).toHaveAttribute(
     'href',
     'https://revolut.me/example?currency=EUR&amount=1500&note=Anna%20-%20Dinner',
   );
-  await button(page, 'Or transfer it yourself').click();
-  await button(page, /IBAN: NL91 ABNA 0417 1643 00/).click();
+  await button(page, 'Other ways to pay').click();
+  await expect(page.getByText('NL91 ABNA 0417 1643 00')).toBeVisible();
+  await expect(page.getByText('Check the name: J. Example')).toBeVisible();
+  await button(page, 'Copy IBAN').click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('NL91ABNA0417164300');
-  await expect(button(page, /Reference: Anna - Dinner/)).toBeVisible();
+  await expect(page.getByText('Now pay € 15.00 in your bank app.')).toBeVisible();
+});
+
+test('a PayID never changes what a bill cost', async ({ page, browser }) => {
+  await page.goto('/new');
+  await button(page, 'Paste').click();
+  await page
+    .getByLabel('Paste the receipt text')
+    .fill('Example Cafe\n2 Flat White $9.00\n1 Smashed Avo $24.50\nBalance due $33.50');
+  await button(page, 'Read receipt').click();
+  await button(page, 'Next').click();
+  await page.getByLabel('Name', { exact: true }).fill('Anna');
+  await button(page, 'Add').click();
+  await button(page, 'Next').click();
+  await wayField(page).fill('0412 345 678');
+  await expect(page.getByText('PayID only works in Australian dollars.')).toBeVisible();
+  await expect(button(page, 'Share')).toBeDisabled();
+  await button(page, 'It was in Australian dollars').click();
+  await page.getByLabel('Name on the account').fill('J Example');
+  await button(page, 'Share').click();
+  await page.waitForURL(/[0-9a-f-]{36}$/);
+  const bon = await page.request.get(`/api/bons${new URL(page.url()).pathname}`);
+
+  const anna = await openAs(browser, `/b/${(await bon.json()).token}`, 'Anna');
+  await button(anna, /Smashed Avo/).click();
+  await anna.getByRole('button', { name: 'Pay', exact: true }).click();
+  await button(anna, 'Looks right').click();
+  await expect(button(anna, 'Copy A$ 24.50')).toBeVisible();
+  await expect(button(anna, 'Copy PayID')).toBeVisible();
+
+  // Paid in dollars once, so that is where the next bill starts.
+  await page.goto('/new');
+  await button(page, 'Just the total').click();
+  await expect(page.getByLabel('Currency')).toHaveCount(0);
+  await expect(page.getByText('A$')).toBeVisible();
+});
+
+test('another currency is there after asking for it once', async ({ page, baseURL }) => {
+  const revolut = { kind: 'link', value: 'https://revolut.me/example', name: '' };
+  await page.request.put('/api/me', { data: { ways: [revolut] }, headers: { origin: baseURL! } });
+  await page.goto('/');
+  await button(page, 'Settings').click();
+  await button(page, 'Use another currency').click();
+  await page.getByRole('searchbox').fill('swiss');
+  await button(page, /Swiss Franc/).click();
+  await button(page, 'Just the total').click();
+  await expect(page.getByLabel('Currency')).toHaveValue('CHF');
+  await page.getByLabel('Currency').selectOption('EUR');
+  await page.getByLabel('Currency').selectOption('CHF');
+  await expect(page.getByLabel('Currency')).toHaveValue('CHF');
 });
 
 test('what someone else picks appears by itself, also after your own taps', async ({
@@ -225,11 +305,11 @@ test('nobody gets stuck: a wrong total, an empty choice, and something left over
   await button(page, 'Read receipt').click();
   await expect(page.getByText('2.00 missing')).toBeVisible();
   await expect(button(page, 'Next')).toBeDisabled();
-  await button(page, 'Add the difference of 2.00').click();
+  await button(page, 'Add 2.00 for everyone').click();
   await button(page, 'Next').click();
   await page.getByLabel('Name', { exact: true }).fill('Anna');
   await button(page, 'Next').click();
-  await linkField(page).fill('bunq.me/example');
+  await wayField(page).fill('bunq.me/example');
   await button(page, 'Share').click();
   await expect(page.getByRole('link', { name: 'My items' })).toBeVisible();
   const id = new URL(page.url()).pathname;
@@ -243,12 +323,15 @@ test('nobody gets stuck: a wrong total, an empty choice, and something left over
   await button(anna, 'Pay').click();
   await button(anna, 'Looks right').click();
   // After a visit to the bank, the page does not ask to pay again.
-  const link = anna.getByRole('link', { name: 'Pay now' });
+  const link = anna.getByRole('link', { name: /^Pay with/ });
   await link.evaluate((a) => a.addEventListener('click', (e) => e.preventDefault()));
   await link.click();
-  await expect(anna.getByText('Paid? Jordan will tick it off.')).toBeVisible();
+  await button(anna, 'I’ve paid').click();
+  await expect(anna.getByText('Jordan knows you paid')).toBeVisible();
+  await expect(button(anna, 'I’ve paid')).toHaveCount(0);
 
   await page.reload();
+  await expect(page.getByText('Says it’s paid')).toBeVisible();
   await button(page, /^Anna/).click();
   await button(page, 'Received').click();
   await expect(page.getByRole('dialog')).toBeHidden();
@@ -256,7 +339,7 @@ test('nobody gets stuck: a wrong total, an empty choice, and something left over
   await page.getByRole('dialog').getByRole('button', { name: 'Anna' }).click();
   await button(page, 'Save').click();
   // A new amount on the page that was still open: not paid yet.
-  await expect(anna.getByRole('link', { name: 'Pay now' })).toHaveAttribute(
+  await expect(anna.getByRole('link', { name: /^Pay with/ })).toHaveAttribute(
     'href',
     /amount=3\.00/,
     {
@@ -292,7 +375,7 @@ test('a Dutch phone shows a comma, also with Bon in English', async ({ page, bro
   const link = await makeBon(
     page,
     async () => {
-      await button(page, 'Amount').click();
+      await button(page, 'Just the total').click();
       await page.getByLabel('What was it for?').fill('Cinema');
       await page.getByRole('textbox', { name: 'Amount' }).fill('45');
     },
@@ -334,7 +417,7 @@ test('switching owners without signing out isolates new drafts', async ({ page }
     await route.fulfill({ response, json: { ...(await response.json()), draftScope } });
   });
   await page.goto('/new');
-  await button(page, 'Amount').click();
+  await button(page, 'Just the total').click();
   const title = page.getByLabel('What was it for?');
   await title.fill('Private dinner');
   await expect
@@ -342,42 +425,9 @@ test('switching owners without signing out isolates new drafts', async ({ page }
     .toContain('Private dinner');
   draftScope = 'second';
   await page.reload();
-  await button(page, 'Amount').click();
+  await button(page, 'Just the total').click();
   await expect(title).toHaveValue('');
   draftScope = 'first';
   await page.reload();
   await expect(title).toHaveValue('Private dinner');
-});
-
-test('editing a transfer-only bill keeps the payment link empty', async ({ page }) => {
-  await page.route('**/api/me', async (route) => {
-    const response = await route.fetch();
-    await route.fulfill({
-      response,
-      json: {
-        ...(await response.json()),
-        payUrl: 'https://bunq.me/default',
-        iban: 'NL91ABNA0417164300',
-      },
-    });
-  });
-  await page.route('**/api/bons/example', (route) =>
-    route.fulfill({
-      json: {
-        id: 'example',
-        open: true,
-        title: 'Dinner',
-        totalCents: 1000,
-        payUrl: '',
-        people: [{ id: 'p', name: 'Anna', owner: false, color: 1, groupId: null }],
-        lines: [{ id: 'l', name: 'Dinner', table: true, qty: 1, cents: 1000 }],
-        groups: [],
-        claims: [],
-      },
-    }),
-  );
-  await page.goto('/example/edit');
-  await button(page, 'Next').click();
-  await button(page, 'Next').click();
-  await expect(linkField(page)).toHaveValue('');
 });

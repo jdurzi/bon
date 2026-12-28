@@ -1,8 +1,9 @@
-import { Camera, ClipboardPaste, Euro, FileImage, Keyboard } from 'lucide-react';
+import { Camera, ClipboardPaste, Coins, FileImage, Keyboard } from 'lucide-react';
 import { useState } from 'react';
 import { type Parsed, parseText } from '../../shared/parse-receipt';
 import { useCopy } from '../i18n';
-import { Paper, Rule, Sheet } from '../ui';
+import { Sheet } from '../Sheet';
+import { Paper, Rule } from '../ui';
 import { PhotoButton } from './PhotoButton';
 import { Steps } from './Steps';
 import type { Photos } from './usePhotos';
@@ -13,6 +14,7 @@ const hasCamera = matchMedia('(pointer: coarse)').matches;
 /** Where the bon comes from: a photo, pasted text, typing, or just an amount. */
 export function SourceStep(props: {
   photos: Photos;
+  steps: number;
   canRead: boolean;
   onRead: (read: Parsed) => void;
   onType: () => void;
@@ -24,7 +26,7 @@ export function SourceStep(props: {
   return (
     <Paper>
       <header className="head">
-        <Steps step={0} />
+        <Steps step={0} count={props.steps} />
         <h1>{t.newBon}</h1>
       </header>
       <Rule />
@@ -46,15 +48,15 @@ export function SourceStep(props: {
           </PhotoButton>
           <button type="button" onClick={() => setPasting(true)}>
             <ClipboardPaste {...icon} />
-            {t.paste}
+            {t.pasteText}
           </button>
           <button type="button" onClick={props.onType}>
             <Keyboard {...icon} />
-            {t.type}
+            {t.typeIt}
           </button>
           <button type="button" onClick={props.onAmount}>
-            <Euro {...icon} />
-            {t.amount}
+            <Coins {...icon} />
+            {t.justTotal}
           </button>
         </div>
       )}
@@ -75,7 +77,7 @@ function PasteSheet(props: { onClose: () => void; onPaste: (text: string) => voi
   const { t } = useCopy();
   const [text, setText] = useState('');
   return (
-    <Sheet title={t.paste} onClose={props.onClose}>
+    <Sheet title={t.pasteText} onClose={props.onClose}>
       <textarea
         className="field"
         rows={8}

@@ -21,6 +21,7 @@ const bill = (over: Partial<Bill>): Bill => {
       state: 'picking' as const,
       amountCents: null,
       paidCents: 0,
+      saidPaid: false,
     })),
     ...over,
   };

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, Check, Plus, UsersRound, X } from 'lucide-react';
+import { ArrowRight, Check, Plus, Share, UsersRound, X } from 'lucide-react';
 import { useState } from 'react';
 import type { KnownNames, Me } from '../../shared/api';
 import { part } from '../../shared/split';
@@ -12,7 +12,7 @@ import { freeColor, sameName } from './draft';
 import { Steps } from './Steps';
 import type { StepProps } from './step';
 
-export function PeopleStep(props: StepProps & { me: Me; onBack: () => void }) {
+export function PeopleStep(props: StepProps & { me: Me; shared: boolean; onBack: () => void }) {
   const { draft, checked, update, busy, onNext, footer, me } = props;
   const { t } = useCopy();
   const toast = useToast();
@@ -65,7 +65,7 @@ export function PeopleStep(props: StepProps & { me: Me; onBack: () => void }) {
     <>
       <Paper>
         <header className="head">
-          <Steps step={1} />
+          <Steps step={1} count={props.steps} />
           <h1>{t.people}</h1>
         </header>
         <Rule />
@@ -114,10 +114,17 @@ export function PeopleStep(props: StepProps & { me: Me; onBack: () => void }) {
             maxLength={30}
             autoComplete="off"
             autoCapitalize="words"
+            enterKeyHint="done"
             onChange={(e) => setName(e.target.value)}
             autoFocus
           />
-          <button type="submit" className="primary" aria-label={t.add} disabled={!typed}>
+          <button
+            type="submit"
+            className="primary"
+            aria-label={t.add}
+            disabled={!typed}
+            onMouseDown={(e) => e.preventDefault()} // keeps the keyboard up for the next name
+          >
             <Plus size={20} aria-hidden />
           </button>
         </form>
@@ -138,7 +145,7 @@ export function PeopleStep(props: StepProps & { me: Me; onBack: () => void }) {
         )}
         {each > 0 && others.length > 0 && (
           <p className="per-person">
-            <span className="num">{money(each)}</span> {t.perPerson}
+            <span className="num">{money(each, draft.currency)}</span> {t.perPerson}
           </p>
         )}
         {footer}
@@ -153,8 +160,17 @@ export function PeopleStep(props: StepProps & { me: Me; onBack: () => void }) {
           disabled={(!others.length && !typed) || busy}
           onClick={next}
         >
-          {t.next}
-          <ArrowRight size={20} aria-hidden />
+          {props.steps > 2 ? (
+            <>
+              {t.next}
+              <ArrowRight size={20} aria-hidden />
+            </>
+          ) : (
+            <>
+              {props.shared ? <Check size={20} aria-hidden /> : <Share size={20} aria-hidden />}
+              {props.shared ? t.save : t.share}
+            </>
+          )}
         </button>
       </div>
     </>

@@ -1,4 +1,3 @@
-import { AnimatePresence, motion } from 'motion/react';
 import {
   createContext,
   type ReactNode,
@@ -10,6 +9,7 @@ import {
 } from 'react';
 import { ApiError } from './api';
 import { useCopy } from './i18n';
+import { fadeAway, useLeave } from './motion';
 
 type Undo = { label: string; run: () => void };
 type Message = { text: string; key: number; undo?: Undo };
@@ -67,30 +67,28 @@ export function ToastArea() {
   const { message, clear } = useContext(MessageContext);
   return (
     <div className="toast-area" role="status">
-      <AnimatePresence>
-        {message && (
-          <motion.div
-            key={message.key}
-            className="toast"
-            initial={{ y: 20, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ opacity: 0 }}
-          >
-            {message.text}
-            {message.undo && (
-              <button
-                type="button"
-                onClick={() => {
-                  message.undo?.run();
-                  clear();
-                }}
-              >
-                {message.undo.label}
-              </button>
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {message && <Toast key={message.key} message={message} onDone={clear} />}
+    </div>
+  );
+}
+
+function Toast({ message, onDone }: { message: Message; onDone: () => void }) {
+  const ref = useLeave<HTMLDivElement>(fadeAway);
+  const { text, undo } = message;
+  return (
+    <div ref={ref} className="toast">
+      {text}
+      {undo && (
+        <button
+          type="button"
+          onClick={() => {
+            undo.run();
+            onDone();
+          }}
+        >
+          {undo.label}
+        </button>
+      )}
     </div>
   );
 }

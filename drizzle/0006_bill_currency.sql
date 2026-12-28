@@ -1,0 +1,1 @@
+ALTER TABLE `receipt` ADD `currency` text DEFAULT '' NOT NULL;

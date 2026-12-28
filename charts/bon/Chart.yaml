@@ -6,6 +6,7 @@ type: application
 version: 0.0.0
 appVersion: latest
 home: https://github.com/jdurzi/bon
+icon: https://raw.githubusercontent.com/jdurzi/bon/main/public/icon-512.png
 sources:
   - https://github.com/jdurzi/bon
 maintainers:

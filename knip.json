@@ -1,4 +1,4 @@
 {
   "$schema": "https://unpkg.com/knip@latest/schema.json",
-  "entry": ["src/server/ocr-child.ts", "scripts/*.mjs"]
+  "entry": ["public/sw.js", "src/server/ocr-child.ts", "scripts/*.mjs"]
 }

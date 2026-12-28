@@ -5,14 +5,18 @@ import type { BonView, Me } from '../../shared/api';
 import { ApiError, api } from '../api';
 import { POLL } from '../cache';
 import { useCopy } from '../i18n';
-import { go } from '../route';
+import { back } from '../route';
 import { Setup } from '../setup/Setup';
 import { storage } from '../storage';
 import { LangButton, LoadError } from '../ui';
 import { BonList } from './BonList';
 import { Manage } from './Manage';
-import { SettingsSheet } from './SettingsSheet';
 import { SignIn } from './SignIn';
+import { SettingsSheet } from './settings';
+import { useKeepNotices } from './useNotices';
+
+// Without https there is none, and Bon works the same.
+navigator.serviceWorker?.register('/sw.js').catch(() => {});
 
 export function OwnerPage({ path }: { path: string }) {
   const { t } = useCopy();
@@ -28,6 +32,7 @@ export function OwnerPage({ path }: { path: string }) {
     staleTime: 60_000,
   });
   const client = useQueryClient();
+  useKeepNotices(me.data?.pushKey ?? null);
   if (me.error instanceof ApiError && me.error.code === 'auth') return <SignIn />;
   if (!me.data)
     return (
@@ -39,7 +44,7 @@ export function OwnerPage({ path }: { path: string }) {
   const setup = id === 'new' || sub === 'edit';
   const close = () => {
     const shared = sub === 'edit' && client.getQueryData<BonView>(['bon', id])?.open;
-    go(shared ? `/${id}` : '/');
+    back(shared ? `/${id}` : '/');
   };
   return (
     <div className="table">
@@ -89,5 +94,9 @@ function BonPage({ id, edit, me }: { id: string; edit: boolean; me: Me }) {
   if (q.error && (gone || !q.data))
     return <LoadError error={q.error} onRetry={() => q.refetch()} />;
   if (!q.data) return null;
-  return edit ? <Setup key={me.draftScope} me={me} bon={q.data} /> : <Manage bon={q.data} />;
+  return edit ? (
+    <Setup key={me.draftScope} me={me} bon={q.data} />
+  ) : (
+    <Manage bon={q.data} me={me} />
+  );
 }

@@ -19,6 +19,24 @@ vi.mock('./auth', async (original) => ({
   },
 }));
 
+// Notifications stop here instead of at a phone.
+const { sent, refuse } = vi.hoisted(() => ({
+  sent: [] as { endpoint: string; notification: Record<string, string> }[],
+  refuse: { status: 0 },
+}));
+vi.mock('web-push', () => {
+  class WebPushError extends Error {
+    statusCode = refuse.status;
+  }
+  return {
+    WebPushError,
+    sendNotification: async ({ endpoint }: { endpoint: string }, message: string) => {
+      if (refuse.status) throw new WebPushError('refused');
+      sent.push({ endpoint, ...JSON.parse(message) });
+    },
+  };
+});
+
 const ORIGIN = 'http://localhost:5173';
 let app: Awaited<typeof import('./app')>['app'];
 
@@ -138,7 +156,7 @@ describe('API', () => {
     const j = await pay(jordan);
     expect(j.body.groups.find((g) => g.id === jordan)!.state).toBe('paid');
     const c = await pay(couple);
-    expect(c.body.payUrl).toBe('https://tikkie.me/pay/x');
+    expect(c.body.ways[0]?.value).toBe('https://tikkie.me/pay/x');
     await pay(cees);
     let b = (await call('POST', `/api/bons/${bon.id}/groups/${couple}/state`, { state: 'paid' }))
       .body;
@@ -458,7 +476,7 @@ describe('API', () => {
     expect((await call('GET', '/api/bons', undefined, 'someone@example.com')).status).toBe(401);
   });
 
-  it('gives each owner their own list, names and payment link', async () => {
+  it('gives each owner their own list and names', async () => {
     const eva = 'eva@example.com';
     const made = (
       await call(
@@ -484,10 +502,6 @@ describe('API', () => {
       last: ['Oma'],
     });
     expect((await call('GET', `/api/b/${made.token}`)).body.ownerName).toBe('Eva');
-    const link = async (as: string) =>
-      (await call<{ payUrl: string }>('GET', '/api/me', undefined, as)).body.payUrl;
-    expect(await link(eva)).toBe('https://bunq.me/eva');
-    expect(await link('jordan@example.com')).toBe(''); // a Tikkie is for one bill and is not kept
   });
 
   const plain = (over: object = {}) =>
@@ -498,23 +512,28 @@ describe('API', () => {
       ...over,
     });
 
-  it('fills in the link from the settings, and keeps it when one bon uses another', async () => {
+  it('keeps a link for one bill apart from the ways the owner is always paid', async () => {
     const as = 'eva@example.com';
-    const link = async () =>
-      (await call<{ payUrl: string }>('GET', '/api/me', undefined, as)).body.payUrl;
-    const set = (payUrl: string) =>
-      call<{ payUrl: string }>('PUT', '/api/me', { payUrl, iban: '', accountName: '' }, as);
-    const jordans = (await call<{ payUrl: string }>('GET', '/api/me')).body.payUrl;
-    expect((await set('https://bunq.me/eva-nieuw')).body.payUrl).toBe('https://bunq.me/eva-nieuw');
-    for (const payUrl of ['https://tikkie.me/pay/y', 'https://bunq.me/iemandanders'])
-      await call('POST', '/api/bons', input({ payUrl }), as);
-    expect(await link()).toBe('https://bunq.me/eva-nieuw');
-    expect((await set('javascript:alert(1)')).status).toBe(400);
-    // Cleared on purpose stays cleared.
-    await set('');
-    await call('POST', '/api/bons', input({ payUrl: 'https://bunq.me/eva' }), as);
-    expect(await link()).toBe('');
-    expect((await call<{ payUrl: string }>('GET', '/api/me')).body.payUrl).toBe(jordans);
+    const ways = [
+      { kind: 'iban', value: 'NL91ABNA0417164300', name: 'E. Jansen' },
+      { kind: 'link', value: 'https://bunq.me/eva', name: '' },
+    ];
+    const labels = (b: BonView) => b.ways.map((way) => way.label);
+    await call('PUT', '/api/me', { ways }, as);
+    const { body } = await call(
+      'POST',
+      '/api/bons',
+      input({ payUrl: 'https://tikkie.me/pay/y' }),
+      as,
+    );
+    expect(labels(body)).toEqual(['Tikkie', 'bunq', 'IBAN']);
+    const without = await call('PUT', `/api/bons/${body.id}/pay-url`, { payUrl: '' }, as);
+    expect(labels(without.body)).toEqual(['bunq', 'IBAN']);
+    const me = await call<{ ways: object[] }>('GET', '/api/me', undefined, as);
+    expect(me.body.ways).toEqual(ways);
+    // What changes in the settings also changes on bills that are already shared.
+    await call('PUT', '/api/me', { ways: [] }, as);
+    expect(labels((await call('GET', `/api/bons/${body.id}`, undefined, as)).body)).toEqual([]);
   });
 
   it('splits a plain amount: people only pay, and the owner is done at once', async () => {
@@ -713,30 +732,72 @@ describe('API', () => {
     expect(headers['x-ratelimit-limit']).toBe('900');
   });
 
-  it('shows an IBAN only once an amount is fixed, and can do without a link', async () => {
+  it.each([
+    {
+      currency: 'EUR',
+      kind: 'iban',
+      typed: 'nl91 abna 0417 1643 00',
+      wrong: 'NL91 ABNA 0417 1643 01',
+      shown: 'NL91 ABNA 0417 1643 00',
+    },
+    {
+      currency: 'AUD',
+      kind: 'payid',
+      typed: '+61 412 345 678',
+      wrong: '0412 345 67',
+      shown: '0412 345 678',
+    },
+  ])('shows an account only on a bill in $currency, once an amount is fixed', async (account) => {
+    const { currency, kind, typed, wrong, shown } = account;
     const as = 'eva@example.com';
-    const account = { payUrl: '', iban: 'nl91 abna 0417 1643 00', accountName: 'E. Jansen' };
-    const save = (s: object) => call('PUT', '/api/me', { ...account, ...s }, as);
-    expect((await call('POST', '/api/bons', input({ payUrl: '' }), as)).body.error).toBe('bad');
-    expect((await save({ iban: 'NL91 ABNA 0417 1643 01' })).status).toBe(400);
-    expect((await save({ accountName: ' ' })).status).toBe(400);
-    expect((await save({})).status).toBe(200);
+    const save = (value: string, name: string) =>
+      call('PUT', '/api/me', { ways: [{ kind, value, name }] }, as);
+    const share = (over: object) =>
+      call('POST', '/api/bons', input({ payUrl: '', currency, ...over }), as);
+    expect((await save(wrong, 'E. Jansen')).status).toBe(400);
+    expect((await save(typed, ' ')).status).toBe(400);
+    expect((await save(typed, 'E. Jansen')).status).toBe(200);
+    expect((await share({ currency: 'CHF' })).body.ways).toEqual([]);
 
-    bon = (await call('POST', '/api/bons', input({ payUrl: '' }), as)).body;
+    bon = (await share({})).body;
     url = `/api/b/${bon.token}`;
     const anna = await enter(1);
     const seen = await call('GET', `${url}?group=${anna}`);
-    expect(JSON.stringify(seen.body)).not.toContain('NL91');
-    const shown = owed(bon, [bon.people[1]!.id]);
-    const paid = (await call('POST', `${url}/${anna}/pay`, { cents: shown })).body;
-    expect(paid.transfer).toEqual({ iban: 'NL91ABNA0417164300', name: 'E. Jansen' });
+    expect(seen.body).toMatchObject({ currency, ways: [] });
+    const cents = owed(bon, [bon.people[1]!.id]);
+    const paid = (await call('POST', `${url}/${anna}/pay`, { cents })).body;
+    expect(paid.ways).toEqual([expect.objectContaining({ kind, shown, name: 'E. Jansen' })]);
     // The other owner's bills know nothing of it.
-    const mine = (await call('POST', '/api/bons', input())).body;
-    expect(mine.transfer).toBeNull();
-    // The open bill has no other way to be paid.
-    expect((await save({ iban: '', accountName: '' })).body.error).toBe('iban');
-    await call('DELETE', `/api/bons/${bon.id}`, undefined, as);
-    expect((await save({ iban: '', accountName: '' })).status).toBe(200);
+    const other = await call('POST', '/api/bons', input({ payUrl: '', currency }));
+    expect(other.body.ways).toEqual([]);
+  });
+
+  it('offers the currencies an owner uses and is paid in, the latest first', async () => {
+    const as = 'eva@example.com';
+    const currencies = async (ways: object[]) =>
+      (await call<{ currencies: string[] }>('PUT', '/api/me', { ways }, as)).body.currencies;
+    const bunq = { kind: 'link', value: 'https://bunq.me/eva', name: '' };
+    const revolut = { kind: 'link', value: 'https://revolut.me/eva', name: '' };
+    const payid = { kind: 'payid', value: '0412 345 678', name: 'E. Jansen' };
+    await call('POST', '/api/bons', input({ currency: 'CHF' }), as);
+    expect((await currencies([revolut]))[0]).toBe('CHF');
+    expect(await currencies([bunq])).toEqual(['EUR']);
+    expect((await currencies([bunq, payid])).toSorted()).toEqual(['AUD', 'EUR']);
+  });
+
+  it('changes the currency of a bill only while nothing is fixed', async () => {
+    expect(bon.currency).toBe('EUR');
+    for (const currency of ['JPY', 'XYZ'])
+      expect((await call('POST', '/api/bons', input({ currency }))).status).toBe(400);
+    const { body } = await call('POST', '/api/bons', input({ currency: 'AUD' }));
+    const edit = (over: object) => call('PUT', `/api/bons/${body.id}`, { ...input(), ...over });
+    expect((await edit({})).body.currency).toBe('AUD');
+    expect((await edit({ currency: 'EUR' })).body.currency).toBe('EUR');
+    url = `/api/b/${body.token}`;
+    bon = (await call('GET', `/api/bons/${body.id}`)).body;
+    const anna = await enter(1);
+    await call('POST', `${url}/${anna}/pay`, { cents: owed(bon, [bon.people[1]!.id]) });
+    expect((await edit({ currency: 'AUD' })).body.error).toBe('locked');
   });
 
   it('refuses writes from another site', async () => {
@@ -781,4 +842,117 @@ it('gives each owner a stable, private draft scope', async () => {
   expect(first).toMatch(/^[\w-]{43}$/);
   expect(await scope(owners[0]!)).toBe(first);
   expect(await scope(owners[1]!)).not.toBe(first);
+});
+
+describe('notifications', () => {
+  const phone = (name: string, language = 'en') => ({
+    endpoint: `https://web.push.apple.com/${name}`,
+    keys: { p256dh: 'BPublic_key', auth: 'secret-1' },
+    language,
+  });
+  const listen = (input: object, as?: string) => call('PUT', '/api/notifications', input, as);
+  const [jordan, eva] = owners;
+  /** Anna and Bram have a fixed amount of € 25.00 together. */
+  const ready = async () => {
+    const group = await enter(1, 2);
+    await pay(group);
+    return group;
+  };
+  const say = (group: string) => call('POST', `${url}/${group}/said-paid`);
+  const titles = () => sent.map((s) => s.notification.title);
+
+  beforeEach(async () => {
+    refuse.status = 0;
+    for (const as of [jordan, eva])
+      for (const name of ['phone', 'tablet'])
+        await call('DELETE', '/api/notifications', { endpoint: phone(name).endpoint }, as);
+    sent.length = 0;
+  });
+
+  it('tells the owner once that a guest says they paid', async () => {
+    await listen(phone('phone'), jordan);
+    await listen(phone('tablet', 'nl'), jordan);
+    const group = await ready();
+    expect(sent).toEqual([]);
+    const said = await say(group);
+    expect(said.body.groups.find((g) => g.id === group)).toMatchObject({
+      state: 'pending',
+      saidPaid: true,
+    });
+    await say(group);
+    await vi.waitFor(() => expect(sent).toHaveLength(2));
+    expect(titles()).toEqual([
+      'Anna and Bram paid €25.00',
+      'Anna en Bram hebben €\u00a025,00 betaald',
+    ]);
+    expect(sent[0]?.notification).toMatchObject({
+      body: 'Kerst. Check your bank.',
+      navigate: `${ORIGIN}/${bon.id}`,
+    });
+  });
+
+  it('tells nobody else, and nothing to an owner who did not ask', async () => {
+    await listen(phone('phone'), eva);
+    await say(await ready());
+    expect(sent).toEqual([]);
+  });
+
+  it('guesses after five minutes, unless the guest already said it', async () => {
+    const { guessPaid } = await import('./bons');
+    const { tell } = await import('./notices');
+    await listen(phone('phone'), jordan);
+    const later = Date.now() + 6 * 60_000;
+    const guess = (now?: number) => Promise.all(guessPaid(now).map(tell));
+
+    const group = await ready();
+    await guess(later);
+    expect(sent, 'they never went to pay').toEqual([]);
+    await call('POST', `${url}/${group}/went-to-pay`);
+    await guess();
+    expect(sent, 'too soon').toEqual([]);
+    await guess(later);
+    await guess(later);
+    await say(group);
+    expect(titles()).toEqual(['Did Anna and Bram pay €25.00?']);
+
+    // Another amount is another payment.
+    await call('POST', `${url}/${group}/reopen`);
+    await tap(group, WINE, [1, 2]);
+    await pay(group);
+    const again = (await bonNow()).groups.find((g) => g.id === group);
+    expect(again).toMatchObject({ state: 'pending', saidPaid: false });
+    await call('POST', `${url}/${group}/went-to-pay`);
+    await say(group);
+    await guess(later);
+    expect(titles().slice(1)).toEqual(['Anna and Bram paid €61.00']);
+  });
+
+  it('sends only to the push services of browsers', async () => {
+    const bad = [
+      'http://web.push.apple.com/x',
+      'https://192.168.1.1/x',
+      'https://push.apple.com.evil.example/x',
+      'https://web.push.apple.com@evil.example/x',
+      'https://evil.example/https://web.push.apple.com/x',
+    ];
+    for (const endpoint of bad)
+      expect((await listen({ ...phone('phone'), endpoint })).status, endpoint).toBe(400);
+    expect((await listen(phone('phone'), 'stranger@example.com')).status).toBe(401);
+  });
+
+  it('forgets a phone that took its permission back', async () => {
+    await listen(phone('phone'), jordan);
+    refuse.status = 410;
+    await say(await ready());
+    refuse.status = 0;
+    bon = (await call('POST', '/api/bons', input())).body;
+    url = `/api/b/${bon.token}`;
+    await say(await ready());
+    expect(sent).toEqual([]);
+  });
+
+  it('only believes someone who has something to pay', async () => {
+    const group = await enter(1);
+    expect((await say(group)).body.error).toBe('locked');
+  });
 });

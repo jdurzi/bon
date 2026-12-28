@@ -15,6 +15,8 @@ export type Group = {
   state: GroupState;
   amountCents: number | null;
   paidCents: number;
+  /** They told the owner that they paid. Whether it came in is for the owner to see. */
+  saidPaid: boolean;
 };
 /** treat: this person had it, but the owner pays their part. */
 type Claim = {

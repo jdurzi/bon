@@ -84,6 +84,10 @@ async function syncPassword(owner: Owner, password: string) {
 settleOwners();
 if (signIn.method === 'password') await syncPassword(signIn.owner, signIn.password);
 
+/** Where they are signed in; nothing without a sign-in. */
+export const sessionId = async (headers: Headers) =>
+  signIn.method === 'none' ? null : ((await auth.api.getSession({ headers }))?.session.id ?? null);
+
 /** The owner who is asking, if any. */
 export async function currentOwner(headers: Headers): Promise<Owner | null> {
   if (signIn.method === 'none') return signIn.owner;

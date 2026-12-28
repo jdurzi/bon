@@ -1,4 +1,5 @@
-import { app } from './app';
+import { app, notify } from './app';
+import { guessPaid } from './bons';
 import { config } from './config';
 import { sqlite } from './db';
 
@@ -11,5 +12,7 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const)
     sqlite.close();
     process.exit(0);
   });
+
+setInterval(() => guessPaid().forEach(notify), 60_000).unref();
 
 await app.listen({ host: config.host, port: config.port });

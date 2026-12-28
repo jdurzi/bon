@@ -1,12 +1,11 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { eq, isNotNull } from 'drizzle-orm';
+import { and, eq, isNotNull } from 'drizzle-orm';
+import type { Way } from '../shared/ways';
 import { config } from './config';
 import { db, sqlite } from './db';
-import { ownerSetting } from './schema';
-
-type Bank = { iban: string; accountName: string };
+import { ownerSetting, receipt } from './schema';
 
 function loadKey() {
   let hex = config.bankKey;
@@ -32,18 +31,25 @@ function loadKey() {
 const key = loadKey();
 const context = (email: string) => Buffer.from(`bon:bank:v1:${email}`);
 
-/** One authenticated record per owner. The payment link is stored separately. */
-export function encryptBank(email: string, { iban, accountName }: Bank) {
-  if (!iban && !accountName) return null;
+/** One authenticated record per owner. */
+export function encryptWays(email: string, ways: Way[]) {
+  if (!ways.length) return null;
   const nonce = randomBytes(12);
   const cipher = createCipheriv('aes-256-gcm', key, nonce);
   cipher.setAAD(context(email));
-  const body = cipher.update(JSON.stringify({ iban, accountName }), 'utf8');
+  const body = cipher.update(JSON.stringify(ways), 'utf8');
   return `v1:${Buffer.concat([nonce, body, cipher.final(), cipher.getAuthTag()]).toString('base64')}`;
 }
 
-export function decryptBank(email: string, value: string | null): Bank {
-  if (value === null) return { iban: '', accountName: '' };
+type SingleIban = { iban: string; accountName: string };
+/** Until 1.4 an owner had one IBAN, and a payment link that was not encrypted. */
+const fromIban = ({ iban, accountName }: SingleIban): Way[] =>
+  iban ? [{ kind: 'iban', value: iban, name: accountName }] : [];
+const fromLink = (payUrl: string): Way[] =>
+  payUrl ? [{ kind: 'link', value: payUrl, name: '' }] : [];
+
+export function decryptWays(email: string, value: string | null): Way[] {
+  if (value === null) return [];
   try {
     if (!value.startsWith('v1:')) throw new Error();
     const data = Buffer.from(value.slice(3), 'base64');
@@ -53,7 +59,8 @@ export function decryptBank(email: string, value: string | null): Bank {
     decipher.setAAD(context(email));
     decipher.setAuthTag(data.subarray(-16));
     const plain = Buffer.concat([decipher.update(data.subarray(12, -16)), decipher.final()]);
-    return JSON.parse(plain.toString('utf8'));
+    const stored: Way[] | SingleIban = JSON.parse(plain.toString('utf8'));
+    return Array.isArray(stored) ? stored : fromIban(stored);
   } catch {
     throw new Error(
       'Cannot authenticate saved bank details. Check BANK_KEY or restore the original bank.key and database.',
@@ -61,23 +68,29 @@ export function decryptBank(email: string, value: string | null): Bank {
   }
 }
 
-/** Validate the key before serving requests or moving accounts. Upgrade old rows atomically. */
-export function migrateBankDetails() {
+/** Checks the key before serving requests or moving bills, and brings older rows up to date. */
+export function migrateWays() {
   const migrated = db.transaction(
     () => {
       let changed = false;
       for (const row of db.select().from(ownerSetting).all()) {
-        if (row.bankDetails !== null) {
-          decryptBank(row.email, row.bankDetails);
-          if (row.iban || row.accountName)
-            throw new Error('Conflicting bank details after downgrade');
-        } else if (row.iban || row.accountName) {
-          db.update(ownerSetting)
-            .set({ bankDetails: encryptBank(row.email, row), iban: '', accountName: '' })
-            .where(eq(ownerSetting.email, row.email))
+        const { email, payUrl, bankDetails } = row;
+        const saved = decryptWays(email, bankDetails);
+        if (bankDetails !== null && (row.iban || row.accountName))
+          throw new Error('Conflicting bank details after downgrade');
+        if (!payUrl && !row.iban && !row.accountName) continue;
+        const ways = [...fromLink(payUrl), ...(bankDetails === null ? fromIban(row) : saved)];
+        db.update(ownerSetting)
+          .set({ payUrl: '', iban: '', accountName: '', bankDetails: encryptWays(email, ways) })
+          .where(eq(ownerSetting.email, email))
+          .run();
+        // Bills had a copy of the usual link; now only a link of their own is kept with them.
+        if (payUrl)
+          db.update(receipt)
+            .set({ payUrl: '' })
+            .where(and(eq(receipt.ownerEmail, email), eq(receipt.payUrl, payUrl)))
             .run();
-          changed = true;
-        }
+        changed = true;
       }
       return changed;
     },

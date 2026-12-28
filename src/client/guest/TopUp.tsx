@@ -1,6 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, ChevronLeft } from 'lucide-react';
-import { AnimatePresence } from 'motion/react';
 import { useState } from 'react';
 import type { BonView } from '../../shared/api';
 import { members, owed, slotCents, unclaimed } from '../../shared/split';
@@ -87,11 +86,9 @@ export function TopUp({
           <p>{t.pickMore}</p>
         </header>
         <ul className="picks">
-          <AnimatePresence initial={false}>
-            {small.lines.map((l) => (
-              <PickLine key={l.id} bon={small} line={l} us={us} onClaim={claim} />
-            ))}
-          </AnimatePresence>
+          {small.lines.map((l) => (
+            <PickLine key={l.id} bon={small} line={l} us={us} onClaim={claim} />
+          ))}
         </ul>
       </Paper>
       <div className="bar">
@@ -101,6 +98,7 @@ export function TopUp({
         <div className="bar-sum">
           <span>{t.extra}</span>
           <Amount
+            currency={bon.currency}
             cents={owed(
               small,
               us.map((p) => p.id),

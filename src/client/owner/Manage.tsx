@@ -1,16 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
-import {
-  ChevronRight,
-  Hand,
-  Link as LinkIcon,
-  Pencil,
-  Share,
-  Trash2,
-  UserPlus,
-} from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
-import { useCallback, useState } from 'react';
-import type { BonView } from '../../shared/api';
+import { ChevronRight, Hand, Pencil, Share, Trash2, UserPlus, Wallet } from 'lucide-react';
+import { type ReactNode, useCallback, useState } from 'react';
+import type { BonView, Me } from '../../shared/api';
 import {
   anyLocked,
   finished,
@@ -26,24 +17,35 @@ import { hadBy } from '../BillLines';
 import { putBon } from '../cache';
 import { useCopy } from '../i18n';
 import { formatCents } from '../money';
-import { go } from '../route';
+import { foldAway, useLeave } from '../motion';
+import { back, go } from '../route';
 import { useFail, useToast } from '../toasts';
 import { Avatars, DeleteSheet, names, Paper, Rule, Section, Stamp } from '../ui';
 import { AssignSheet } from './AssignSheet';
-import { LinkSheet } from './LinkSheet';
 import { PersonSheet } from './PersonSheet';
 import { type Payer, payers } from './payers';
+import { SettingsSheet } from './settings';
 import { TitleSheet } from './TitleSheet';
 import { guestLink, useShare } from './useShare';
 
-export function Manage({ bon }: { bon: BonView }) {
+/** Folds away here and settles under the next heading when someone moves on. */
+function Row({ children }: { children: ReactNode }) {
+  const ref = useLeave<HTMLLIElement>(foldAway);
+  return (
+    <li ref={ref} className="payer">
+      {children}
+    </li>
+  );
+}
+
+export function Manage({ bon, me }: { bon: BonView; me: Me }) {
   const { t, lang } = useCopy();
   const toast = useToast();
   const fail = useFail();
   const client = useQueryClient();
   const [assign, setAssign] = useState<Line | null>(null);
   const [chosen, setChosen] = useState<string | null>(null);
-  const [linkOpen, setLinkOpen] = useState(false);
+  const [paying, setPaying] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const stopAssigning = useCallback(() => setAssign(null), []);
@@ -63,7 +65,7 @@ export function Manage({ bon }: { bon: BonView }) {
     try {
       await api(`/api/bons/${bon.id}`, 'DELETE');
       await client.invalidateQueries({ queryKey: ['bons'] });
-      go('/', true);
+      back('/');
     } catch (e) {
       fail(e);
     }
@@ -91,27 +93,28 @@ export function Manage({ bon }: { bon: BonView }) {
       some.length > 0 && (
         <Section title={title} quiet={state === 'paid'}>
           <ul className="lines">
-            <AnimatePresence initial={false}>
-              {some.map((r) => (
-                <motion.li layout="position" key={r.key}>
-                  <button
-                    type="button"
-                    className="line tap"
-                    onClick={() => setChosen(r.people[0]!.id)}
-                  >
-                    <Avatars people={r.people} />
-                    <span className="what">
-                      {names(r.people, lang)}
-                      {state === 'picking' && hasPicks(bon) && !hadBy(bon, ids(r)).length && (
-                        <small>{t.nothingYet}</small>
-                      )}
-                    </span>
-                    <span className="cost num">{formatCents(r.cents)}</span>
-                    <ChevronRight size={18} className="faint" aria-hidden />
-                  </button>
-                </motion.li>
-              ))}
-            </AnimatePresence>
+            {some.map((r) => (
+              <Row key={r.key}>
+                <button
+                  type="button"
+                  className="line tap"
+                  onClick={() => setChosen(r.people[0]!.id)}
+                >
+                  <Avatars people={r.people} />
+                  <span className="what">
+                    {names(r.people, lang)}
+                    {state === 'picking' && hasPicks(bon) && !hadBy(bon, ids(r)).length && (
+                      <small>{t.nothingYet}</small>
+                    )}
+                    {state === 'pending' && r.saidPaid && (
+                      <small>{t.saysPaid(r.people.length > 1)}</small>
+                    )}
+                  </span>
+                  <span className="cost num">{formatCents(r.cents)}</span>
+                  <ChevronRight size={18} className="faint" aria-hidden />
+                </button>
+              </Row>
+            ))}
           </ul>
         </Section>
       )
@@ -127,11 +130,11 @@ export function Manage({ bon }: { bon: BonView }) {
           ) : (
             <div className="received">
               <div className="track" aria-hidden>
-                <i style={{ width: `${Math.min(100, (100 * received) / bon.totalCents)}%` }} />
+                <i style={{ scale: `${Math.min(1, received / bon.totalCents)} 1` }} />
               </div>
               <p>
                 <span>{t.paid}</span>
-                <span className="num">
+                <span>
                   <b>{formatCents(received)}</b> {t.of(formatCents(bon.totalCents))}
                 </span>
               </p>
@@ -170,9 +173,9 @@ export function Manage({ bon }: { bon: BonView }) {
         <Rule />
         <ul className="lines menu">
           <li>
-            <button type="button" className="line tap" onClick={() => setLinkOpen(true)}>
-              <LinkIcon size={18} aria-hidden />
-              <span className="what">{t.link}</span>
+            <button type="button" className="line tap" onClick={() => setPaying(true)}>
+              <Wallet size={18} aria-hidden />
+              <span className="what">{t.getPaid}</span>
               <ChevronRight size={18} className="faint" aria-hidden />
             </button>
           </li>
@@ -231,18 +234,7 @@ export function Manage({ bon }: { bon: BonView }) {
           onSave={(personIds) => post('assign', { lineId: assign.id, personIds })}
         />
       )}
-      {linkOpen && (
-        <LinkSheet
-          value={bon.payUrl}
-          optional={!!bon.transfer}
-          onClose={() => setLinkOpen(false)}
-          onSave={async (payUrl) => {
-            if (!(await post('pay-url', { payUrl }, 'PUT'))) return;
-            setLinkOpen(false);
-            void client.invalidateQueries({ queryKey: ['me'] });
-          }}
-        />
-      )}
+      {paying && <SettingsSheet me={me} bon={bon} onClose={() => setPaying(false)} />}
       {renaming && (
         <TitleSheet
           title={bon.title}

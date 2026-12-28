@@ -16,19 +16,24 @@ import {
   type Me,
   payInput,
   payUrlInput,
+  pushInput,
+  pushOffInput,
   type SignInInfo,
-  settingsInput,
   stateInput,
   titleInput,
   topUpInput,
   treatInput,
+  waysInput,
 } from '../shared/api';
 import { parseBest } from '../shared/parse-receipt';
-import { auth, currentOwner } from './auth';
+import { auth, currentOwner, sessionId } from './auth';
 import * as bons from './bons';
 import { config } from './config';
 import { sqlite } from './db';
 import { fail } from './errors';
+import { launchScreen, screenSize } from './launch-screen';
+import { manifest } from './manifest';
+import { pushKey, subscribe, tell, unsubscribe } from './notices';
 import { readPhoto } from './ocr';
 
 const { origin, signIn } = config;
@@ -145,14 +150,26 @@ await app.register(async (scope) => {
   const me = (o: bons.Owner): Me => ({
     draftScope: createHmac('sha256', config.secret).update(`draft:${o.email}`).digest('base64url'),
     name: o.name,
-    ...bons.settings(o.email),
+    ways: bons.waysOf(o.email),
+    currencies: bons.currenciesOf(o.email),
     photos: config.photos,
+    pushKey,
     canSignOut: signIn.method !== 'none',
   });
   scope.get('/api/me', async (req) => me(req.owner));
   scope.put('/api/me', async (req) => {
-    bons.saveSettings(req.owner.email, settingsInput.parse(req.body));
+    bons.saveWays(req.owner.email, waysInput.parse(req.body).ways);
     return me(req.owner);
+  });
+  scope.put('/api/notifications', async (req) => {
+    if (!config.notifications) throw fail('gone');
+    const session = await sessionId(fromNodeHeaders(req.headers));
+    subscribe(req.owner.email, session, pushInput.parse(req.body));
+    return { ok: true };
+  });
+  scope.delete('/api/notifications', async (req) => {
+    unsubscribe(req.owner.email, pushOffInput.parse(req.body).endpoint);
+    return { ok: true };
   });
   scope.get<{ Params: { bon: string } }>('/api/mine/:bon', async (req) => ({
     mine: bons.isMine(req.params.bon, req.owner.email),
@@ -175,11 +192,7 @@ await app.register(async (scope) => {
     return { ok: true };
   });
   scope.put<Params>('/api/bons/:id/pay-url', async (req) =>
-    bons.setPayUrl(
-      req.params.id,
-      z.object({ payUrl: payUrlInput }).parse(req.body).payUrl,
-      req.owner.email,
-    ),
+    bons.setPayUrl(req.params.id, z.object({ payUrl: payUrlInput }).parse(req.body).payUrl),
   );
   // The owner's part is done without anyone checking it, so only they can add someone to it.
   scope.post<Params>('/api/bons/:id/join', async (req) =>
@@ -218,6 +231,18 @@ app.post<Params>('/api/b/:token/:group/claim', async (req) =>
 app.post<Params>('/api/b/:token/:group/pay', async (req) =>
   bons.pay(req.params.token, req.params.group, payInput.parse(req.body).cents),
 );
+app.post<Params>('/api/b/:token/:group/went-to-pay', async (req) => {
+  bons.wentToPay(req.params.token, req.params.group);
+  return { ok: true };
+});
+/** The guest never waits for, or hears about, the owner's notification. */
+export const notify = (notice: bons.PaymentNotice) =>
+  void tell(notice).catch((error: Error) => app.log.warn(error.message));
+app.post<Params>('/api/b/:token/:group/said-paid', async (req) => {
+  const { view, notice } = bons.sayPaid(req.params.token, req.params.group);
+  if (notice) notify(notice);
+  return view;
+});
 app.post<Params>('/api/b/:token/:group/top-up', async (req) =>
   bons.topUp(req.params.token, req.params.group, topUpInput.parse(req.body).picks),
 );
@@ -235,15 +260,36 @@ if (existsSync(web)) {
       `<html lang="${config.language}" data-currency="${config.currency}" data-numbers="${config.numbers}">`,
     )
     .replace(texts.en, texts[config.language]);
-  const sendPage = (_req: FastifyRequest, reply: FastifyReply) =>
-    reply.type('text/html; charset=utf-8').header('Cache-Control', 'no-cache').send(page);
+  // Installing starts at the owner's page. A guest who keeps a link should get that link.
+  const guestPage = page.replace(/<link rel="manifest"[^>]*>/, '');
+  const sendPage = (req: FastifyRequest, reply: FastifyReply) =>
+    reply
+      .type('text/html; charset=utf-8')
+      .header('Cache-Control', 'no-cache')
+      .send(req.url.startsWith('/b/') ? guestPage : page);
   app.get('/', sendPage);
   app.get('/index.html', sendPage);
+  app.get('/manifest.webmanifest', (_req, reply) =>
+    reply.type('application/manifest+json').header('Cache-Control', 'no-cache').send(manifest),
+  );
+  app.get('/launch/:width/:height', {
+    config: { rateLimit: { max: 10, timeWindow: 60_000, allowList: [] } },
+    handler: async (req, reply) =>
+      reply
+        .type('image/png')
+        .header('Cache-Control', 'public, max-age=86400')
+        .send(await launchScreen(resolve(web, 'mark.svg'), screenSize.parse(req.params))),
+  });
   await app.register(fastifyStatic, {
     root: web,
     wildcard: false,
     index: false,
     globIgnore: ['index.html'],
+    // The names in here change with the contents.
+    setHeaders: (reply, path) => {
+      if (path.startsWith(resolve(web, 'assets')))
+        reply.header('Cache-Control', 'public, max-age=31536000, immutable');
+    },
   });
   app.setNotFoundHandler((req, reply) =>
     req.url.startsWith('/api/') ? reply.code(404).send({ error: 'gone' }) : sendPage(req, reply),

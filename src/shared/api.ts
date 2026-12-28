@@ -1,18 +1,19 @@
 import { z } from 'zod';
-import { isIban, tidyIban } from './iban';
+import { isCurrency } from './money';
 import type { Bill } from './split';
+import { formats } from './way-formats';
+import type { PayWay, Way } from './ways';
 
-/** For people who would rather make a transfer themselves. */
-export type Transfer = { iban: string; name: string };
-
-/** What a page needs. payUrl and transfer are only there for the owner and once someone's amount is fixed. */
+/** What a page needs. Guests only see the ways to pay once their amount is fixed. */
 export type BonView = Bill & {
   id: string;
   title: string;
   totalCents: number;
+  currency: string;
   open: boolean;
+  /** A link for this bill only, such as a Tikkie. */
   payUrl: string;
-  transfer: Transfer | null;
+  ways: PayWay[];
   ownerName: string;
   token?: string;
 };
@@ -20,6 +21,7 @@ export type BonSummary = {
   id: string;
   title: string;
   totalCents: number;
+  currency: string;
   open: boolean;
   createdAt: string;
   paid: number;
@@ -30,10 +32,12 @@ export type BonSummary = {
 export type Me = {
   draftScope: string;
   name: string;
-  payUrl: string;
-  iban: string;
-  accountName: string;
+  ways: Way[];
+  /** What their bills can be in: the usual one first. */
+  currencies: string[];
   photos: boolean;
+  /** To ask for notifications with; empty when this Bon does not send them. */
+  pushKey: string | null;
   canSignOut: boolean;
 };
 /** People from earlier bills, and everyone who was on the latest one. */
@@ -50,7 +54,6 @@ export type ErrorCode =
   | 'picked'
   | 'changed'
   | 'owner'
-  | 'iban'
   | 'sum'
   | 'nothing'
   | 'bad'
@@ -69,17 +72,22 @@ export const payUrlInput = z.union([
     .max(500)
     .refine((s) => URL.canParse(s) && new URL(s).protocol === 'https:'),
 ]);
-export const settingsInput = z
+const wayInput = z
   .object({
-    payUrl: payUrlInput,
-    iban: z.string().transform(tidyIban),
-    accountName: z.string().trim().max(70),
+    kind: z.enum(['link', 'iban', 'payid', 'text']),
+    value: z.string().max(500),
+    name: z.string().trim().max(140),
   })
-  // Banks compare the name with the account, so one does not go without the other.
-  .refine((s) => (s.iban ? isIban(s.iban) && s.accountName : true));
+  .transform((way) => ({ ...way, value: formats[way.kind].tidy(way.value) }))
+  .refine(({ kind, value, name }) => {
+    const { isValid, named } = formats[kind];
+    return isValid(value) && (!named || name);
+  });
+export const waysInput = z.object({ ways: z.array(wayInput).max(20) });
 export const bonInput = z.object({
   title: z.string().trim().min(1).max(60),
   totalCents: cents,
+  currency: z.string().refine(isCurrency).optional(),
   payUrl: payUrlInput,
   publish: z.boolean(),
   lines: z
@@ -119,6 +127,17 @@ export const titleInput = z.object({ title: z.string().trim().min(1).max(60) });
 export const giveInput = z.object({ lineId: id, personId: id });
 /** cents: the amount on screen. When it is no longer right, nothing is fixed. */
 export const payInput = z.object({ cents });
+/** Bon only sends to the push services of browsers, never to an address someone makes up. */
+const PUSH_SERVICES =
+  /^https:\/\/([\w-]+\.)*(push\.apple\.com|fcm\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com)\//;
+const endpoint = z.string().max(1000).regex(PUSH_SERVICES);
+export const pushInput = z.object({
+  endpoint,
+  keys: z.object({ p256dh: z.base64url().max(200), auth: z.base64url().max(100) }),
+  language: z.enum(['en', 'nl']),
+});
+export type PushInput = z.infer<typeof pushInput>;
+export const pushOffInput = z.object({ endpoint });
 export const topUpInput = z.object({
   picks: z
     .array(z.object({ lineId: id, slot: z.number().int().min(0).max(49) }))

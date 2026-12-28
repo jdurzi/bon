@@ -68,13 +68,16 @@ function wordsToRows(input: Word[]): string[] {
 }
 
 const PRICE =
-  /(?:€|EUR)?\s*(-?)\s*(?:€|EUR)?\s*(\d{1,3}(?:[.,]\d{3})+|\d+)\s?[,.]\s?(\d{2})\s?(-?)\s*(?:€|EUR)?(?:\s+[A-Da-d])?\s*$/i;
-const TOTAL = /^(?!sub)(?:.*\b)?(totaal|total|te betalen|te voldoen|amount due)\b/i;
+  /(?:€|EUR|A?\$|AUD)?\s*(-?)\s*(?:€|EUR|A?\$|AUD)?\s*(\d{1,3}(?:[.,]\d{3})+|\d+)\s?[,.]\s?(\d{2})\s?(-?)\s*(?:€|EUR|AUD)?(?:\s+[A-Da-d])?\s*$/i;
+const TOTAL =
+  /^(?!sub)(?:.*\b)?(totaal|total|te betalen|te voldoen|(?:amount|balance) (?:due|payable))\b/i;
 const SKIP =
-  /\b(btw|vat|sub-?\s?tota+l|pin|maestro|v ?pay|visa|mastercard|amex|contant|wisselgeld|cash|bankpas|ideal|betaald|kaart|grondslag|kvk|tel|iban)\b|^\s*(incl|excl|netto|bruto|over)\b|^\s*\d+([.,]\d+)?\s?%/i;
+  /\b(btw|vat|gst|sub-?\s?tota+l|pin|eftpos|maestro|v ?pay|visa|mastercard|amex|contant|wisselgeld|cash|bankpas|ideal|betaald|kaart|grondslag|kvk|tel|iban)\b|^\s*(incl|excl|netto|bruto|over)\b|^\s*\d+([.,]\d+)?\s?%/i;
 const TIP = /\b(fooi|tip|gratuity)\b/i;
 const DISCOUNT = /\b(korting|discount)\b/i;
-const FOR_TABLE = /\b(fooi|tip|gratuity|service|servicekosten|korting|discount|couvert)\b/i;
+const FOR_TABLE =
+  /\b(fooi|tip|gratuity|service|servicekosten|korting|discount|couvert|toeslag|surcharge)\b/i;
+const WEIGHT = /^\d+[.,]\d+\s?kg\b/i;
 const GENERIC = /^(grand |eet)?(restaurant|caf[eé]|brasserie|bistro|bar)$/i;
 const letters = (s: string) => (s.match(/\p{L}/gu) ?? []).length;
 
@@ -104,7 +107,7 @@ const clean = (s: string) =>
     .replace(/(?<=\p{L})1(?=\p{L})/gu, 'l')
     .replace(/\s+/g, ' ')
     .replace(/[\s.…:_@-]+$/, '')
-    .replace(/^[\s.:_-]+/, '')
+    .replace(/^[\s.:_^#-]+/, '')
     .trim();
 
 function parseRows(input: string[]): Parsed {
@@ -169,7 +172,7 @@ function parseRows(input: string[]): Parsed {
     const unit = takePrice(label); // "3 Bier 4,50 13,50"
     if (unit) label = unit.label.replace(/[\s@x×à]+$/i, (tail) => (/\s/.test(tail) ? '' : tail));
     let { qty, name } = takeQty(label);
-    if (letters(name) < 2) {
+    if (letters(name) < 2 || (waiting && WEIGHT.test(label))) {
       if (!waiting) continue;
       const before = takeQty(waiting);
       name = before.name;
