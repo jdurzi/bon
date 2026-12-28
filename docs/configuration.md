@@ -1,0 +1,54 @@
+# Configuration
+
+Bon is configured with environment variables. Add `_FILE` to any variable to read its value from a file, for example `OWNER_PASSWORD_FILE=/run/secrets/bon_password`.
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `PUBLIC_URL` | | **Required.** URL of your instance. Subpaths are not supported |
+| `AUTH` | `password` | `password`, `oidc` or `none` |
+| `OWNER_NAME` | | Your name, shown to guests. **Required** unless you use OIDC |
+| `OWNER_PASSWORD` | | **Required** for `password`. At least 8 characters |
+| `DEFAULT_LANGUAGE` | `en` | `en` or `nl`. Users can switch |
+| `CURRENCY` | `EUR` | ISO 4217 code. Currencies without two decimals, such as JPY, are not supported |
+| `NUMBER_FORMAT` | `auto` | `auto` uses the browser's locale. Set a locale such as `nl-NL` to use one format for everyone |
+| `PHOTOS` | `on` | `off` disables OCR. PDFs that contain text still work |
+| `TRUST_PROXY` | private networks | IP addresses or ranges of your reverse proxy, comma-separated, or `none` |
+| `AUTH_SECRET` | generated | Secret for signing sessions. At least 32 characters |
+| `BANK_KEY` | generated | Key for encrypting bank details. 64 hex characters (`openssl rand -hex 32`) |
+| `PORT` | `3000` | |
+| `LOG_LEVEL` | `info` | |
+
+## OIDC
+
+Set `AUTH=oidc` and create a client with this redirect URI:
+
+```
+https://bon.example.com/api/auth/callback/oidc
+```
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `OIDC_ISSUER` | | **Required.** Issuer URL |
+| `OIDC_CLIENT_ID` | | **Required** |
+| `OIDC_CLIENT_SECRET` | | **Required** |
+| `OWNER_EMAILS` | | **Required.** Email addresses that can sign in, comma-separated, or `*` for all users |
+| `OIDC_NAME` | | Provider name on the sign-in button |
+| `OIDC_PROVIDER_ID` | `oidc` | Last part of the redirect URI |
+
+Bon only accepts users with `email_verified: true`. Authentik returns `false` by default since 2025.10, see [their documentation](https://docs.goauthentik.io/add-secure-apps/providers/oauth2/verify-email-address/).
+
+If you switch from a password to OIDC, existing bills are assigned to the first address in `OWNER_EMAILS`.
+
+## No authentication
+
+With `AUTH=none`, anyone who can access Bon can manage all bills. Only use this behind a VPN or an authenticating proxy. If you use a proxy, allow `/b/*`, `/api/b/*` and `/assets/*` without authentication so guest links keep working.
+
+## Security
+
+- Guest links contain a random 128-bit token. Anyone with the link can select items for anyone on that bill and see its payment details. Guests cannot confirm payments or access other bills.
+- The IBAN and account holder name are encrypted with AES-256-GCM. The rest of the database is not encrypted.
+- The encryption key is stored in `/data/bank.key`. To keep it separate from the database, use `BANK_KEY_FILE`. If bank details are saved and the key is lost, they cannot be recovered and Bon will not start.
+
+## Health check
+
+`GET /health` returns `200` when Bon and its database are available. The image has a built-in health check.

@@ -1,4 +1,4 @@
-# All settings: https://github.com/jdurzi/bon#settings
+# All settings: https://github.com/jdurzi/bon/blob/main/docs/configuration.md
 env:
   PUBLIC_URL: "" # the address people open, such as https://bon.example.com. Required
   OWNER_NAME: "" # guests see who they pay
