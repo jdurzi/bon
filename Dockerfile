@@ -1,4 +1,5 @@
-FROM node:24-bookworm-slim@sha256:a5f4366e834695d5f363b920c104953a535d3a9864d1bdf74566a0ebe01daee5 AS build
+# Builds on the machine's own processor, also when the image is for another one.
+FROM --platform=$BUILDPLATFORM node:24-bookworm-slim@sha256:a5f4366e834695d5f363b920c104953a535d3a9864d1bdf74566a0ebe01daee5 AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 # Native code comes ready-made in the packages, so nothing has to compile or download more.
@@ -7,10 +8,12 @@ COPY scripts/get-models.mjs scripts/
 RUN node scripts/get-models.mjs
 COPY . .
 RUN npm test && npm run build
-# Keep only the packages with native code, for this processor only.
-RUN npm prune --omit=dev --ignore-scripts --no-audit --no-fund \
-  && arch=$(node -p process.arch) && cd node_modules \
-  && rm -rf better-sqlite3/deps better-sqlite3/src @napi-rs/canvas-linux-*-musl \
+# Only the packages with native code, for the processor the image is for.
+ARG TARGETARCH
+RUN arch=$(echo "$TARGETARCH" | sed s/amd64/x64/) \
+  && npm ci --omit=dev --ignore-scripts --no-audit --no-fund --os=linux --cpu="$arch" --libc=glibc \
+  && cd node_modules \
+  && rm -rf better-sqlite3/deps better-sqlite3/src \
   && find better-sqlite3/prebuilds -type f ! -name "linux-$arch.node" -delete \
   && find onnxruntime-node/bin -mindepth 3 -maxdepth 3 ! -path "*/linux/$arch" -exec rm -rf {} + \
   && mkdir /data

@@ -1,6 +1,7 @@
 services:
   bon:
-    build: .
+    image: ghcr.io/jdurzi/bon:1
+    build: . # only used when there is no image yet
     restart: unless-stopped
     ports:
       - 3000:3000

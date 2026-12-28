@@ -17,10 +17,10 @@ Scan a receipt, share one link, and everyone taps what they had. Bon works out w
 
 ## Run it
 
-Edit the address, name and password in [`compose.yaml`](compose.yaml), then:
+Download [`compose.yaml`](compose.yaml), change the address, name and password, then:
 
 ```bash
-docker compose up -d --build
+docker compose up -d
 ```
 
 Put a reverse proxy with https in front. Everything is kept in the `/data` volume. The image has no shell and does not run as root.
