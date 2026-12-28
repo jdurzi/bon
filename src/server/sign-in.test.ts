@@ -1,6 +1,6 @@
 // Each way to sign in, in a fresh server with its own settings and database.
 
-import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { OAuth2Server } from 'oauth2-mock-server';
@@ -212,12 +212,25 @@ it('keeps every owner route closed without a session', async () => {
   }
 });
 
+const problem = (settings: Record<string, string>) =>
+  start(settings).then(
+    () => 'started',
+    (e: Error) => e.message,
+  );
+
+// Root may write everywhere, so there is nothing to see.
+it.skipIf(process.getuid?.() === 0)('explains a data folder it cannot write to', async () => {
+  chmodSync(dir, 0o500);
+  expect(await problem(password)).toContain(`${dir} is not writable by user`);
+  chmodSync(dir, 0o700);
+  const key = join(dir, 'bank.key');
+  writeFileSync(key, 'a'.repeat(64), { mode: 0o200 });
+  expect(await problem(password)).toContain(`${key} is not readable by user`);
+  chmodSync(key, 0o400); // reading is enough for a key
+  expect(await problem(password)).toBe('started');
+});
+
 it('explains a missing or wrong setting', async () => {
-  const problem = (settings: Record<string, string>) =>
-    start(settings).then(
-      () => 'started',
-      (e: Error) => e.message,
-    );
   expect(await problem({})).toContain('OWNER_PASSWORD');
   expect(await problem({ OWNER_PASSWORD: 'correct horse' })).toContain('OWNER_NAME');
   expect(await problem({ ...password, OWNER_PASSWORD: 'short' })).toContain('8 characters');

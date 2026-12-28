@@ -1,7 +1,7 @@
 // Every setting, read once. docs/configuration.md describes them.
 
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { accessSync, constants, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { SINGLE_OWNER } from '../shared/single-owner';
 
@@ -30,7 +30,27 @@ const list = (value = '') =>
     .filter(Boolean);
 
 const database = resolve(read('DATABASE_PATH') ?? './data/bon.db');
-mkdirSync(dirname(database), { recursive: true });
+checkFolder(dirname(database));
+
+/** A mounted folder, or a backup put back in it, often belongs to another user. */
+function checkFolder(folder: string) {
+  const { R_OK, W_OK, X_OK } = constants;
+  const check = (path: string, mode: number) => {
+    try {
+      accessSync(path, mode);
+    } catch (cause) {
+      const [user, group] = [process.getuid?.(), process.getgid?.()];
+      const need = mode & W_OK ? 'writable' : 'readable';
+      const fix = `Run "chown -R ${user}:${group}" on the data folder, and do not mount it read-only`;
+      throw new Error(`${path} is not ${need} by user ${user}. ${fix}`, { cause });
+    }
+  };
+  if (!existsSync(folder)) mkdirSync(folder, { recursive: true });
+  check(folder, R_OK | W_OK | X_OK);
+  if (existsSync(database)) check(database, R_OK | W_OK);
+  for (const key of ['secret', 'bank.key'].map((name) => join(folder, name)))
+    if (existsSync(key)) check(key, R_OK);
+}
 
 /** Signs the sessions. Made on the first start and kept next to the database, unless it is set. */
 function secret(): string {
